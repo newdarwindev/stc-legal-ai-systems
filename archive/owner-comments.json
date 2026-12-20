@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "attribution": "Presentation owner",
+  "editorial_policy": "Lightly edited for spelling and clarity; only presentation feedback is included. This is not a chat transcript.",
+  "comments": [
+    {
+      "version": "v4",
+      "text": "The system-design direction is better, but RAG and evaluation are missing. Show how each box appeared in response to the tradeoff it was solving."
+    },
+    {
+      "version": "v8",
+      "text": "The goal is a typical ML Forward Deployed Engineering system-design interview demo. Show how the architecture evolved and spend a little less time on the ML side."
+    },
+    {
+      "version": "v9",
+      "text": "It’s good. Keep 70% system design and 30% evaluation and tuning. This is a RAG system, not just an EC2 app."
+    },
+    {
+      "version": "v10",
+      "text": "Go deeper on reranker and latency tuning, vector storage, RAG design levers and context windows."
+    },
+    {
+      "version": "v12",
+      "text": "That’s good, but it’s missing the older system-design boxes, including EC2."
+    },
+    {
+      "version": null,
+      "text": "Make “What would make me change the design?” and “Follow the case, then follow the evidence” the two anchor slides. Show their evolution over the year, step by step."
+    }
+  ]
+}

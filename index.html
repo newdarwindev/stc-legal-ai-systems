@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="stc-feedback-repository" content="newdarwindev/stc-legal-ai-systems">
+<title>Legal AI · System design interview</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+</head>
+<body>
+<header class="mast">
+  <a class="brand" href="#s01" aria-label="Legal AI case study, first slide"><span aria-hidden="true">◎</span> SYSTEM DESIGN</a>
+  <span class="mast-label">Engineering case study · 2022–23</span>
+  <a href="#comments" class="jump">Leave feedback ↘</a>
+</header>
+<main class="shell">
+<noscript><p>This presentation needs JavaScript. <a href="archive/">Browse the static presentation archive instead.</a></p></noscript>
+<section class="deck" aria-label="Interactive presentation">
+  <div class="scene">
+    <div class="story">
+      <div class="eyebrow" id="chapter"></div>
+      <h1 id="title"></h1>
+      <p id="lede"></p>
+      <div class="trade"><span>TRADE-OFF</span><p id="tradeoff"></p></div>
+    </div>
+    <figure>
+      <div class="fig-head"><span>ARCHITECTURE VIEW</span><span id="proof"></span></div>
+      <svg id="diagram" viewBox="0 0 700 365" role="img" aria-labelledby="diagram-title diagram-summary">
+        <title id="diagram-title"></title><desc id="diagram-summary"></desc>
+        <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#176961"/></marker></defs>
+        <g id="graph"></g>
+      </svg>
+      <figcaption id="caption"></figcaption>
+      <details id="diagram-text"><summary>Read diagram as text</summary><p id="diagram-text-body"></p></details>
+    </figure>
+  </div>
+  <nav aria-label="Slides" class="slide-nav">
+    <div class="step"><button id="prev" aria-label="Previous slide">←</button><output id="count" aria-live="polite"></output><button id="next" aria-label="Next slide">→</button></div>
+    <ol id="rail"></ol>
+    <button id="play" aria-pressed="false">▶ Play</button>
+  </nav>
+</section>
+<section id="comments" aria-labelledby="comments-title">
+  <div><div class="eyebrow">READER NOTES</div><h2 id="comments-title">Comment on the deck</h2><p class="help">Tie a note to what you’re seeing or to the transition that brought you here. Please don’t include client names, case details, or contact information.</p></div>
+  <form id="feedback">
+    <label for="anchor">Comment on</label>
+    <select id="anchor" name="anchor"></select>
+    <label for="note">Your comment</label>
+    <textarea required maxlength="1000" rows="4" id="note" name="note" placeholder="What should this diagram make clearer?"></textarea>
+    <label class="consent"><input id="consent" type="checkbox" required> I understand submitted text may be published in a public repository. GitHub may show my username.</label>
+    <div class="submit-row"><button type="submit" id="submit">Preview feedback JSON</button><button type="button" id="download" hidden>Download JSON</button></div>
+    <pre id="feedback-preview" aria-label="JSON preview" tabindex="0" hidden></pre>
+    <a id="github-submit" hidden target="_blank" rel="noopener noreferrer">Open public GitHub submission ↗</a>
+    <p id="feedback-status" class="help" role="status" aria-live="polite"></p>
+  </form>
+</section>
+<footer><a href="archive/">Browse presentation revisions and editor notes</a><br>Owner-reported project facts are distinguished from illustrative reconstructions. Evaluation and failure examples use synthetic data. No client records appear in this deck.</footer>
+</main>
+</body>
+</html>

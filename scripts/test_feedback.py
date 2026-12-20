@@ -1,0 +1,54 @@
+import json, shutil, tempfile, unittest
+from pathlib import Path
+from collect_feedback import collect, ROOT
+
+class Collection(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.root = Path(d.name)
+        shutil.copyfile(ROOT/'anchors.json', self.root/'anchors.json')
+        inbox = self.root/'feedback/submissions'
+        inbox.mkdir(parents=True)
+        self.file = inbox / ('b'*24 + '.json')
+        self.record = {"schema":"stc-feedback/v1","presentation":"stc-system-design",
+            "anchor":{"type":"slide","id":"s02"},"text":"Keep the EC2 box literal: <note>.", "consent":True}
+
+    def write(self):
+        self.file.write_text(json.dumps(self.record))
+
+    def test_slide(self):
+        self.write()
+        result=json.loads(collect(self.root))['comments']
+        self.assertEqual(result, [{"id":"b"*24,**self.record}])
+
+    def test_transition(self):
+        self.record['anchor']={"type":"transition","id":"s02--s03"}
+        self.write()
+        self.assertEqual(json.loads(collect(self.root))['comments'][0]['anchor'],self.record["anchor"])
+
+    def test_out_of_catalog(self):
+        self.record['anchor']={"type":"transition","id":"s02--s02"}
+        self.write()
+        with self.assertRaisesRegex(ValueError,"invalid presentation"):
+            collect(self.root)
+
+    def test_no_consent(self):
+        self.record['consent']=False
+        self.write()
+        with self.assertRaises(ValueError):
+            collect(self.root)
+
+    def test_duplicate_field(self):
+        self.file.write_text('{"schema":"a","schema":"b"}')
+        with self.assertRaisesRegex(ValueError,"duplicate"):
+            collect(self.root)
+
+    def test_oversized(self):
+        self.record['text']="t"*1001
+        self.write()
+        with self.assertRaises(ValueError):
+            collect(self.root)
+
+if __name__ == '__main__':
+    unittest.main()
