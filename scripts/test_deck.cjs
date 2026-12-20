@@ -7,6 +7,9 @@ const anchors = JSON.parse(read("anchors.json"));
 const timeline = JSON.parse(read("archive/timeline.json"));
 class Element {
   children=[];
+  effects=[];
+  animate(frames,options){this.effects.push({frames,options})}
+  getAnimations(){return []}
   classes=new Set();
   events={};
   classList={toggle:(name,on)=>on?this.classes.add(name):this.classes.delete(name)};
@@ -42,7 +45,23 @@ const context={
   setTimeout:fn=>fn(),setInterval:fn=>{tick=fn;return 1},clearInterval:()=>tick=null,
   matchMedia:()=>({addEventListener:(_,fn)=>onMotion=fn}),
   document,location,history,addEventListener:win.addEventListener.bind(win),crypto:require("node:crypto").webcrypto,URL:TestURL,URLSearchParams};
-vm.runInNewContext(read("app.js"),context);
+vm.runInNewContext(read("scenes.js")+"\n"+read("app.js"),context);
+const walk=el=>[el,...el.children.flatMap(walk)];
+const drawing=()=>walk(get("graph"));
+const marks=name=>drawing().filter(el=>el["data-action"]===name);
+const label=()=>get("diagram-summary").textContent;
+// One domain action and one outcome per beat, in presentation order.
+const specs=[
+  ["scan-page","PaddleOCR"],["wait-for-last","review on hold"],["carry-locator","Extracted fact"],["range","6–15 lawyers"],
+  ["status","Docker Compose"],["locator","PostgreSQL"],["queue-page","J-07"],["route-complex","GPT-4"],
+  ["upload-burst","CPU ↑"],["single-target","One target"],["balance-1","EC2 · API B"],["drain","450"],
+  ["interrupt","42 saved"],["early-ack","41 saved"],["ack-after-commit","1 row · 1 call"],["quarantine","Manual review"],
+  ["dense-top-one","plan only"],["rerank-Receipt","0.88 → 0.97"],["drop-720","1,160 / 1,168"],["attach-citation","539 ms"],
+  ["supersede","active r2"],["replace-chunks","Rebuild r2"],["invalidate-2","Current only"],["archive-approval","History only"],
+  ["control-split","Fee"],["supported","1/3"],["timeout","599 ms"],["veto","Reject challenger"],
+  ["scan-scope","5 / 5 scored"],["probe-a","1 / 2 overlap"],["recheck-access","wait for r2"],["decision","manual review"]
+];
+const titles=new Set();
 const key=key=>win.fire("keydown",{key});
 assert.match(get("chapter").textContent,/RAG/);
 assert.equal(get("anchor").children.length,1);
@@ -62,18 +81,70 @@ for(const id of anchors.slides){
     const summary=get("diagram-summary").textContent;
     assert.equal(summary,get("diagram-text-body").textContent);
     assert.doesNotMatch(summary,/undefined/);
-    const nodes=get("graph").children.filter(el=>el.class.startsWith("node")&&el.classes.has("shown"));
-    const compact=get("compact").children;
-    assert.equal(nodes.length,compact.length);
-    assert.deepEqual(nodes.map(n=>n.children[1].textContent+" · "+n.children[2].textContent),compact.map(n=>n.textContent));
-    assert.ok(compact.some(n=>n.classes.has("hot")));
+    const n=(+id.slice(1)-1)*4+j-1;
+    const [action,outcome]=specs[n];
+    assert.ok(summary.includes(outcome),location.hash+" expected "+outcome);
+    const effect=marks(action)[0]?.effects[0];
+    assert.ok(effect,location.hash+" missing "+action);
+    assert.ok(effect.options.duration>0 && effect.options.duration<=2000);
+    assert.ok(effect.frames.some(f=>f.translate || f.transform || f.strokeDashoffset),
+      action+" needs a geometric animation");
+    assert.ok(drawing().every(el=>!Object.values(el).some(v=>typeof v==="number" && !Number.isFinite(v))));
+    const title=get("title").textContent;
+    titles.add(title);
+    assert.equal(title,get("diagram-title").textContent);
+    assert.ok(title.length<=52 && get("check").textContent);
+    assert.match(get("proof").textContent,/reported|synthetic|proposed/i);
+    assert.ok(get("fields").children.length>=8 && get("scope").textContent);
+    assert.ok(rail()[n>>2]["aria-current"]);
+    if(n===0)for(const role of ["EC2","Redis","Celery","S3","PostgreSQL","PaddleOCR"])assert.ok(summary.includes(role));
+    const notes=get("fields").children.map(el=>el.textContent).join(" ");
+    const order=(...actions)=>{
+      const times=actions.map(name=>marks(name)[0].effects[0].options.delay);
+      assert.ok(times.every((t,i)=>!i || t>times[i-1]),actions.join(" → "));
+    };
+    if(n===5){
+      order("store-original","locator","record-job","return-job");
+      assert.match(notes,/C7\/D2\/r1.pdf/);
+    }
+    if(n===6)order("record-job","enqueue","dispatch","read-scan","commit-result");
+    if(n===10)for(const term of ["AZ A","AZ B","POST PDF","GET J-07","S3","PostgreSQL"])assert.ok(summary.includes(term));
+    if(n===12)order("deliver","commit","saved","interrupt");
+    if(n===13)order("deliver","early-ack","before-write");
+    if(n===14)order("redeliver","reuse","found","ack-after-commit");
+    if(n===16){
+      assert.match(notes,/T1 → case C7.*403.*active r1.*5 \/ 7/);
+      assert.match(summary,/A · plan.*0.94.*B · receipt.*0.88/);
+    }
+    if(n===21)order("read-revision","map-dependents","index-chunk");
+    if(n===26){
+      assert.equal(Array.from({length:6},(_,i)=>marks("stage-"+i)[0].width+1).reduce((a,b)=>a+b),464);
+      assert.match(notes,/76 of 80/);
+    }
+    if(n===29){
+      assert.equal(marks("score-42").length,0);
+      assert.ok(marks("score-41").length);
+    }
+    if(n===6)assert.equal(marks("queue-page").length,4);
+    if(n===11)assert.equal(marks("drain")[0].effects[0].frames.at(-1).transform,"scaleX(0)");
+    if(n===14)assert.ok(marks("found")[0].effects[0].options.delay<effect.options.delay);
+    if(n===17)assert.equal(effect.frames[0].translate,"0 74px");
+    if(n===18){
+      assert.match(summary,/1,880 \/ 5,264/);
+      assert.equal(marks("pack-720").length,1);
+      assert.equal(marks("pack-640").length,2);
+      assert.equal(marks("drop-720")[0].opacity,0);
+    }
+    if(n===19)for(const ms of [539,654,768])assert.equal(marks("latency-"+ms)[0].width,ms*.34);
+    if(n===25)assert.deepEqual(["recalled","supported"].map(k=>marks(k).length),[8,6]);
+    if(n===26)assert.equal(marks("timeout").length,80);
+    if(n===27)assert.deepEqual(["correct-0","correct-1"].map(k=>marks(k).length),[2,3]);
     assert.equal(rail().filter(b=>b["aria-current"]==="true").length,1);
     assert.ok(rail()[+id.slice(1)-1]["aria-label"]);
     assert.ok(get("sources").children.length);
-    diagrams.add(compact.map(el=>el.textContent).join("|"));
-    if(id==="s04")assert.equal(summary.includes("(ACK after commit)"),j>=3);
-    if(id==="s05")assert.match(summary,[null,/plan only/,/include receipt/,/receipt . span ID/,/539 ms/][j]);
-    assert.ok(get("graph").children.some(el=>el.classes.has("hot")&&el.classes.has("shown")));
+    diagrams.add(summary);
+    if(id==="s04")assert.equal(summary.includes("ACK after commit"),j===3);
+    if(id==="s05")assert.match(summary,[null,/plan only/,/include the receipt/,/Dedup span IDs/,/539 ms/][j]);
     if(id==="s05"||id==="s07"){
       assert.match(get("year").textContent,/Fictional year/);
       const page=2*j+(id==="s05"?1:2);
@@ -90,6 +161,7 @@ for(const id of anchors.slides){
   }
   assert.equal(diagrams.size,4);
 }
+assert.equal(titles.size,32);
 assert.ok(get("next").disabled);
 key("Home");
 assert.ok(get("prev").disabled);
@@ -116,12 +188,34 @@ assert.ok(get("feedback-preview").hidden && !get("github-submit").href);
 location.hash="#s07-3";
 win.fire("hashchange");
 assert.match(get("count").textContent,/Slide 7.*Step 3/);
-assert.match(read("style.css"),/prefers-reduced-motion:reduce\)\{\s*#graph[^}]+transition:none/);
+get("motion").fire("click");
+assert.equal(get("motion")["aria-pressed"],"false");
+assert.ok(get("replay").disabled);
 for(const id of anchors.slides)for(let j=1;j<=4;j++){
   location.hash="#"+id+(j===1?"":"-"+j);
   win.fire("hashchange");
+  assert.ok(drawing().every(el=>!el.effects.length));
+  assert.ok(label().includes(specs[(+id.slice(1)-1)*4+j-1][1]));
   assert.equal(get("count").textContent,`Slide ${+id.slice(1)}/8 · Step ${j}/4`);
 }
+get("motion").fire("click");
+get("replay").fire("click");
+assert.ok(marks("decision")[0].effects.length);
+for(let i=30;i>=0;i--){
+  key("ArrowLeft");
+  assert.ok(label().includes(specs[i][1]));
+}
+key("ArrowLeft");
+assert.equal(location.hash,"#s01");
+key("PageDown");assert.equal(location.hash,"#s01-2");
+key("PageUp");assert.equal(location.hash,"#s01");
+function swipe(dx,dy){
+  get("scene").fire("pointerdown",{pointerType:"touch",pointerId:1,isPrimary:true,target:{closest:()=>false},clientX:150,clientY:70});
+  get("scene").fire("pointerup",{pointerId:1,clientX:150+dx,clientY:70+dy});
+}
+swipe(-100,100);assert.equal(location.hash,"#s01");
+swipe(-100,0);assert.equal(location.hash,"#s01-2");
+swipe(100,0);assert.equal(location.hash,"#s01");
 key("Home");
 get("play").fire("click");
 tick();
@@ -132,7 +226,7 @@ get("play").fire("click");
 get("jump").fire("click");
 assert.ok(get("anchor").focused && get("comments").scrolled && !tick);
 assert.equal(location.hash,"#s01-2");
-for(const extra of [{altKey:true},{ctrlKey:true},{target:{closest:()=>true}}]){
+for(const extra of [{altKey:true},{ctrlKey:true},{shiftKey:true},{metaKey:true},{isComposing:true},{defaultPrevented:true},...["input","button","textarea","a","[contenteditable]","select","summary"].map(tag=>({target:{closest:selector=>selector.split(",").includes(tag)}}))]){
   win.fire("keydown",{key:"End",...extra});
   assert.equal(location.hash,"#s01-2");
 }
@@ -170,4 +264,4 @@ assert.match(html,/aria-live="polite" aria-atomic="true"/);
 assert.match(html,/aria-describedby="diagram-summary"/);
 assert.match(html,/rel="noopener noreferrer"/);
 assert.match(html,/<noscript>.*href="archive\//);
-assert.match(read("style.css"),/@media\(max-width:1000px\)\{\s*#diagram \{display:none\}\s*#compact \{display:grid/);
+assert.deepEqual([...html.matchAll(/<script defer src="([^"]+)"/g)].map(m=>m[1]),["scenes.js","app.js"]);

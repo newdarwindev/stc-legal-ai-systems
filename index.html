@@ -4,49 +4,54 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="stc-feedback-repository" content="newdarwindev/stc-legal-ai-systems">
-<title>Legal AI · Architecture retrospective</title>
+<title>STC Legal AI · System design interview</title>
 <link rel="stylesheet" href="style.css">
+<script defer src="scenes.js"></script>
 <script defer src="app.js"></script>
 </head>
 <body>
-<header class="mast">
-  <a class="brand" href="#s01" aria-label="Legal AI case study, first slide"><span aria-hidden="true">◎</span> SYSTEM DESIGN</a>
-  <span class="mast-label">2022–23 · Reconstructed sequence</span>
-  <a href="#comments" class="jump" id="jump">Leave feedback ↘</a>
-</header>
 <main class="shell">
-<noscript><style>.deck,#comments,.jump{display:none}</style><p>This presentation needs JavaScript. <a href="archive/">Browse the static presentation archive instead.</a></p></noscript>
-<section id="deck" class="deck" aria-label="Interactive presentation">
-  <div class="scene">
-    <div class="story" aria-live="polite" aria-atomic="true">
-      <div class="eyebrow" id="chapter"></div>
-      <h1 id="title"></h1>
-      <p id="lede"></p>
-      <div class="trade"><span>TRADE-OFF</span><p id="tradeoff"></p></div>
-    </div>
+<noscript><style>.deck,#comments,#diagram-text{display:none}</style><p>JavaScript required. <a href="archive/index.html">Open the PDF archive</a></p></noscript>
+<section id="deck" class="deck" aria-label="System design whiteboard" tabindex="-1">
+  <header>
+    <span id="chapter"></span>
+    <span class="era">STC Legal AI · 2022–23</span>
+    <button id="motion" aria-pressed="true" type="button" aria-label="Scene motion">Motion</button>
+    <a href="archive/index.html">Archive</a>
+    <a href="#comments" id="jump">Feedback</a>
+  </header>
+  <div class="scene" id="scene">
+    <h1 id="title" aria-live="polite" aria-atomic="true"></h1>
     <figure>
-      <div class="fig-head"><span>ARCHITECTURE VIEW</span><span id="proof"></span></div>
-      <svg id="diagram" viewBox="0 0 700 365" role="img" aria-labelledby="diagram-title" aria-describedby="diagram-summary">
+      <svg id="diagram" viewBox="0 0 520 360" role="img" aria-labelledby="diagram-title" aria-describedby="diagram-summary">
         <title id="diagram-title"></title><desc id="diagram-summary"></desc>
-        <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#176961"/></marker></defs>
         <g id="graph" aria-hidden="true"></g>
       </svg>
-      <div id="focus-label"></div>
-      <ul id="compact" aria-label="Visible components"></ul>
-      <figcaption id="caption"></figcaption>
-      <p id="year" hidden></p>
-      <div id="sources" role="group" aria-label="Public PDF references"></div>
-      <details id="diagram-text"><summary>Read diagram as text</summary><p id="diagram-text-body"></p></details>
     </figure>
+    <div class="notes">
+      <div id="proof"></div>
+      <dl id="fields"></dl>
+      <div id="check"></div>
+      <div id="sources" role="group" aria-label="Public PDF references"></div>
+    </div>
   </div>
   <nav aria-label="Slides" class="slide-nav">
-    <div class="step"><button id="prev" aria-label="Previous step">←</button><output id="count" aria-live="polite"></output><button id="next" aria-label="Next step">→</button></div>
-    <ol id="rail"></ol>
     <button id="play" type="button">Play</button>
+    <button id="replay" type="button" aria-label="Replay scene" title="Replay scene">↻</button>
+    <ol id="rail"></ol>
+    <output id="count" aria-live="polite"></output>
+    <div class="step">
+      <button id="prev" aria-label="Previous step" title="Previous step (←)">← Back</button>
+      <button id="next" aria-label="Next step" title="Next step (→)">Next →</button>
+    </div>
   </nav>
 </section>
+<details id="diagram-text"><summary>Trace &amp; assumptions</summary>
+  <p id="scope"></p><p id="year" hidden></p>
+  <p id="diagram-text-body"></p>
+</details>
 <section id="comments" aria-labelledby="comments-title">
-  <div><div class="eyebrow">READER NOTES</div><h2 id="comments-title">Comment on the deck</h2><p class="help">Tie a note to what you’re seeing or to the transition that brought you here. Please don’t include client names, case details, or contact information.</p></div>
+  <div><h2 id="comments-title">Feedback</h2><p class="help">Local preview only. Omit client names, case details and contact information.</p></div>
   <form id="feedback">
     <label for="anchor">Comment on</label>
     <select id="anchor" name="anchor"></select>
@@ -59,7 +64,6 @@
     <p id="feedback-status" class="help" role="status" aria-live="polite"></p>
   </form>
 </section>
-<footer><a href="archive/">Browse presentation revisions and editor notes</a><br>Owner-reported project facts are distinguished from illustrative reconstructions. Evaluation and failure examples use synthetic data. No client records appear in this deck.</footer>
 </main>
 </body>
 </html>

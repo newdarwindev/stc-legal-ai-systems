@@ -4,7 +4,7 @@ The [review notes](archive/owner-comments.json) explain why the EC2 boxes, retri
 
 V8 omits its original opening. The owner recollection on [public page 11](archive/v8-public.pdf#page=11) is printed as page 12. Slides 05 and 07 pair the odd and even pages of [V8’s fictional year](archive/v8-public.pdf#page=1), grouping months 0 and 3 in the first step. The time labels apply only to those V8 examples.
 
-The owner reports daily production use by the end of 2023. The 2022 starting point is reconstructed. Model announcements give no adoption dates. See [V4 p. 8](archive/v4-public.pdf#page=8) and [V12 p. 1](archive/v12-public.pdf#page=1). The diagram sequence follows one page through the system. Each step highlights the component under discussion. An arrow represents a proposed relationship, even between reported services.
+The owner reports daily production use by the end of 2023. The 2022 starting point is reconstructed. Model announcements give no adoption dates. See [V4 p. 8](archive/v4-public.pdf#page=8) and [V12 p. 1](archive/v12-public.pdf#page=1). The diagrams follow a page through the system. The arrows are reconstructed, including connections between reported services. The ALB, zone placement and retry protocol are proposals.
 
 | Slide | What the evidence supports | Decision explored in the walkthrough |
 | --- | --- | --- |
@@ -17,6 +17,12 @@ The owner reports daily production use by the end of 2023. The 2022 starting poi
 | 07 | [V10 p. 26](archive/v10-public.pdf#page=26) compares alternatives. [V12 p. 10](archive/v12-public.pdf#page=10) proposes evaluation criteria. | Keep V10’s counts separate from the [V11 timeout simulation](archive/v11-public.pdf#page=30) and [V8’s release veto](archive/v8-public.pdf#page=10). |
 | 08 | [V12 p. 11](archive/v12-public.pdf#page=11) proposes vector storage alternatives. | Compare approximate indexing against scoped exact retrieval before taking on a separate service. |
 
+### Reading the synthetic examples
+
+The 12 planned and 9 received boxes are invented for this walkthrough. A plan cannot establish delivery. To illustrate the rank swap in [V11 p. 28](archive/v11-public.pdf#page=28), the two scored rows stand for the plan and receipt. This mapping is illustrative. In the separate date replay, [V11 p. 33](archive/v11-public.pdf#page=33) leaves 1,168 evidence tokens, enough for 520 and 640. [V11 p. 34](archive/v11-public.pdf#page=34) admits the intervening 720-token section and the answer is withheld. The bars show used tokens on the same scale.
+
+The fictional months come from V8. V10’s question counts, V11’s timeouts and V12’s latency comparison are independent examples. They provide no chronology of releases or production performance.
+
 ## Local checks
 
 Run from the repository root with Node and Python 3.
@@ -27,11 +33,6 @@ python3 -B scripts/test_feedback.py
 python3 -B scripts/collect_feedback.py --check
 ```
 
-The Node test uses an in-memory DOM. It exercises 32 frames and all 64 feedback anchors both with history writes and with a simulated rejection that forces fragment navigation. It checks compact component text against the SVG, page ranges, motion rules, feedback JSON and the complete editor URL. It cannot verify layout, native history events or assistive technology behavior.
+The Node test runs the local scene renderer and app handlers against an in-memory DOM. It checks a named geometric action and an outcome for each of 32 beats, source links, reverse traversal, key and swipe behavior, motion suppression, and all 64 feedback anchors. It tests both normal history writes and fragment fallback, including JSON previews, downloads and filename-only editor links.
 
-For a real browser, use an existing installation of playwright-core resolvable by Node and run `node scripts/test_browser.cjs`. Set `CHROME` to an existing Chromium executable if the default binary is unavailable. The test opens the local file offline and checks 320-pixel touch navigation, browser history, computed transitions, consent, download contents and external requests. It never follows the GitHub link.
-
-
-### Browser acceptance
-
-Both Astra passes completed locally. Their nested execution environment could not start Chrome. A separate run in the installed browser passed the responsive and navigation test, including the legacy `#s05` link, touch and keyboard controls, browser history, reduced motion, filename-only submission links, and exact JSON download. No external requests were made. Authentication and posting a public feedback PR are not part of this test.
+With an existing installation of `playwright-core` resolvable by Node, run `node scripts/test_browser.cjs`. Set `CHROME` to the installed Chrome executable when needed. For local headless environments that require a single Chromium process, set `CHROME_SINGLE_PROCESS=1`. The test opens `index.html` offline, reloads all 32 URLs, checks touch controls and native history, and walks all scenes at 320, 390 and 1366 pixels. It checks text bounds, motion cancellation, form handling, download bytes and external requests. It never follows the GitHub link.

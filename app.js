@@ -1,63 +1,155 @@
 "use strict";
-const slides = [
- {id:"s01", tag:"Problem", title:"A case is larger than a prompt.", proof:"REPORTED PROJECT · ILLUSTRATIVE FLOW", cap:"Inputs and outputs are representative. No real document, name, or case number appears.", n:[["uploads","Scans + PDFs","many pages; uneven quality",60,90],["case","Case workspace","incremental submissions",260,154,"accent"],["review","Draft + evidence","reviewable output",460,220]], e:[["uploads","case"],["case","review"]]},
- {id:"s02", tag:"Baseline", title:"Start with the EC2 boxes.", proof:"REPORTED STACK · RECONSTRUCTED TOPOLOGY", cap:"We ran EC2 with Docker Compose. The arrows, worker placement and job protocol are reconstructed.", n:[["client","Browser","case workspace",30,47],["app","EC2 · Web/API","Docker Compose",253,47,"accent"],["db","PostgreSQL","facts + page references",477,47],["files","Amazon S3","original pages",30,194],["queue","Redis","Celery broker",253,194],["worker","Celery workers","bounded page jobs",477,194,"accent"],["model","Model API","tiered routing",477,294]], e:[["client","app"],["app","db"],["app","files"],["app","queue"],["queue","worker"],["worker","db"],["worker","model"]]},
- {id:"s03", tag:"Interactive load", title:"Separate web traffic from batch work.", proof:"RECONSTRUCTED DESIGN OPTION", cap:"The ALB and replicas are proposals. Rates and queue sizes are illustrative.", n:[["bal","AWS ALB","healthy targets",25,141,"bound"],["w1","EC2 · API A","stateless request path",250,42,"accent"],["w2","EC2 · API B","stateless request path",250,242,"accent"],["state","S3 + PostgreSQL","durable shared state",481,42],["jobs","Redis + Celery","bounded background work",481,242]],e:[["bal","w1"],["bal","w2"],["w1","state"],["w2","state"],["w1","jobs"],["w2","jobs"]]},
- {id:"s04", tag:"Reliability", title:"Commit the result, then ACK the job.", proof:"PROPOSED FAILURE-HANDLING PATTERN", cap:"ACK means the worker confirms delivery to the broker. The historical Celery settings are unknown.", n:[["source","S3 + case revision","immutable input reference",29,55],["broker","Redis / Celery","deliver retryable work",254,55],["exec","Page worker","extract bounded chunk",474,55,"accent"],["ledger","PostgreSQL ledger","unique chunk result",474,239,"bound"],["triage","Retry or quarantine","bounded attempts",254,239]],e:[["source","broker"],["broker","exec"],["exec","ledger"],["exec","broker"],["exec","triage"]]},
- {id:"s05", tag:"RAG", title:"Follow the case, then follow the evidence.", proof:"PROPOSED RAG · SYNTHETIC REPLAY", cap:"We used PostgreSQL facts, summaries and semantic search. The historical ranking and prompt assembly are unknown.", n:[["scope","Team, case, revision","filter before retrieval",24,85,"bound"],["lex","Words + facts","IDs, dates, known facts",258,24],["vec","Semantic search","semantic matches",258,145],["pack","Fuse, rank, pack","dedupe + token budget",482,85,"accent"],["draft","Generate + cite","abstain if unsupported",482,251,"accent"]],e:[["scope","lex"],["scope","vec"],["lex","pack"],["vec","pack"],["pack","draft"]]},
- {id:"s06", tag:"Evidence integrity", title:"When a page changes, old evidence expires.", proof:"DESIGN RECONSTRUCTION · SYNTHETIC REPLAY", cap:"In this fictional correction, a reviewer must reopen the active page before approving the revised draft.", n:[["r1","Page revision 01","superseded",25,50],["r2","Page revision 02","active source",25,226],["idx","Index manifest","tracks active revision",253,139,"accent"],["gate","Citation verifier","match active source",479,139,"bound"]],e:[["r1","idx"],["r2","idx"],["idx","gate"]]},
- {id:"s07", tag:"Evaluation", title:"What would make me change the design?", proof:"PROPOSED EVALUATION · SYNTHETIC DATA", cap:"Measure stage latency, evidence recall, citation validity and abstention. Treat authorization and unsupported claims as separate release gates.", n:[["suite","Frozen fixture set","same cases per variant",25,144],["retrieve","Retrieval checks","evidence recall & scope",250,25],["draft","Draft checks","citation and abstention",250,144],["perf","Operating checks","p95, cost, queue age",250,263],["gate","Release gate","veto critical regressions",478,144,"bound"]],e:[["suite","retrieve"],["suite","draft"],["suite","perf"],["retrieve","gate"],["draft","gate"],["perf","gate"]]},
- {id:"s08", tag:"Decision", title:"Which index earns its cost?", proof:"RETROSPECTIVE · DESIGN OPTIONS", cap:"We used PostgreSQL. The historical vector index is unknown. These are options for the same authorized case.", n:[["own","Scoped exact scan","recall reference",25,140,"accent"],["elastic","Postgres ANN","approximate search",251,45],["trust","Vector service","isolated capacity",251,235],["test","Replay edits","recall, freshness, p95",480,140,"bound"]],e:[["own","elastic"],["own","trust"],["elastic","test"],["trust","test"]]}
-];
-// Each frame lists the visible nodes and the part under discussion.
+const slides = ["Intake","Jobs","Scale","Retry","RAG","Edits","Eval","Index"]
+  .map((tag,i)=>({tag,id:"s0"+(i+1)}));
+
+// Page numbers refer to the reviewed PDFs. Each beat belongs to one URL.
+function beat(pages,title,scope,fields,check,detail){
+  return {pages,title,scope,fields,check,detail};
+}
 const stories = {
-  s01: [
-    ["uploads","uploads","12/1 4/10","Owner account","I was the sole engineer. We used PaddleOCR to read scans for lawyers. A large case could exceed 10,000 pages. How much could we fit into one prompt?","Even a good transcription leaves a question for the reviewer. Which page supports this claim?"],
-    ["uploads case","case","5/2","Alternative","One option is to wait for every upload and process the case in one pass. That gives the reader a single snapshot.","A late scan holds up review and forces us to revisit work on unchanged pages."],
-    ["uploads case review","review","12/2","Reconstruction","Start review with one useful page. Keep the scan and carry its location alongside each extracted fact into the draft.","Page references take work to maintain. They give the lawyer a way to check the draft while the case grows."],
-    ["uploads case review","case review","12/1 8/11","Reported milestone","By the end of 2023, 6–15 lawyers used it daily. We kept document and case summaries and took corrections from reviewers.","If a page cannot be traced back to its scan, fix storage before tuning the reader."]
+  s01:[
+    beat("4/2 4/10 12/1 4/8","EC2 boundary · scan → page facts","Reported stack · reconstructed paths",
+      {"2022":"OCR + NLP baseline (inferred)","input":">10,000 pages / large case","request":"EC2 / Docker Compose","batch":"Redis → Celery → PaddleOCR","state":"S3 bytes · PostgreSQL facts"},
+      "Inline OCR ⇒ slow scan holds an API slot",
+      "Owner report covers components and case size. Ingress, host placement and exact edges are unknown. Separate the upload response from the lifetime of a page task."),
+    beat("5/2 12/1","Batch barrier on the last scan","Synthetic · one batch per case",
+      {unit:"C7 / pages 1…43",ready:"42 / 43",pending:"p43 · upload incomplete",latency:"T_review ≥ max(T_page)",retry:"case restart without checkpoints"},
+      "p42 ready ∧ p43 pending ⇒ review blocked",
+      "One case snapshot gives a single completeness check. Inject a late page and measure time to first reviewable fact. With no page checkpoints, a timeout repeats completed work."),
+    beat("12/2 10/10","Page checkpoint + source locator","Proposed · synthetic IDs",
+      {object:"C7/D2/r1.pdf",span:"page=42 · offsets=[80,96)",fact:"F8 = received(9)",source:"F8 → D2/r1/p42/B",pending:"p43 · omitted from draft"},
+      "Reject F8 if B cannot reopen the same revision",
+      "B names a span in the saved OCR text. Keep the scan with the text revision. The reviewer can inspect page 42 while page 43 is absent, provided the draft exposes the gap."),
+    beat("4/8 8/11 12/1","Reviewer correction → summary rebuild","Reported use · proposed invalidation",
+      {"2022":"starting point reconstructed","end 2023":"6–15 lawyers daily","reported":"human edits · semantic search","rollup":"page → document → case","unknown":"rollout dates · edit protocol"},
+      "Summary lacks a source span ⇒ reopen the scan",
+      "Owner recollection supports document and case summaries and corrections. Recomputing parents from corrected facts is a design choice. Daily users do not establish peak concurrency.")
   ],
-  s02: [
-    ["client app","app","4/2 5/2","Reported build","We ran the application on EC2 with Compose. A browser request could start work that took much longer than a status lookup.","Keeping OCR in the request would be simple, but a slow scan would tie up the web process."],
-    ["client app db files","files db","12/2 4/10","Reconstructed split","We used S3 and self-managed PostgreSQL. Here the original goes to S3 and the case record points to it.","Local files would simplify the first upload. Shared references let another process reopen the same input."],
-    ["client app db files queue worker","queue worker","6/1 8/11","Reported build","We used Redis and Celery for bounded page work. In this reconstruction the API records a job and hands its reference to a worker through Redis.","Returning a job ID frees the request. Now the interface has to show pending work."],
-    ["client app db files queue worker model","worker model","7/11 9/9","Reported routing","In 2023 we routed routine work to GPT-3.5 and complex work to GPT-4. We tracked tokens per case. Savings are unknown.","Calling the stronger model every time simplifies routing. Before paying for more calls, check queue age and provider limits."]
+  s02:[
+    beat("4/2 5/2","Synchronous OCR vs status GET","Reported EC2 · synthetic timing",
+      {host:"EC2 / Docker Compose",load:"1 free request slot",upload:"POST /cases/C7/pages",poll:"GET /jobs/J-07",wait:"queue time ≥ residual OCR"},
+      "All slots in OCR ⇒ status GET waits",
+      "Run the bounded single-page variant inline only if it fits the request deadline. A second process or a worker pool changes the contention assumption."),
+    beat("12/2 10/3","Object PUT before job COMMIT","Reconstructed · synthetic request",
+      {body:"PDF bytes → S3",key:"C7/D2/r1.pdf",row:"jobs(J-07, key, pending)",reply:"202 {job_id: J-07}",cleanup:"orphan key → reconcile"},
+      "No durable job row ⇒ no 202",
+      "A local spool ties retries to a host. With shared storage, a failed database insert after PUT can orphan bytes. Reconcile unreferenced keys after a grace period."),
+    beat("5/2 10/3 12/3","Redis payload vs S3 body","Reported services · proposed job protocol",
+      {job_id:"J-07 (synthetic)",task:"{job_id, page, rev}",body:"worker GET C7/D2/r1.pdf",state:"pending → running → done",poll:"GET /jobs/J-07 → 41 saved"},
+      "COMMIT without enqueue ⇒ rescan pending jobs",
+      "Persist dispatch intent in the job transaction. A dispatcher can publish twice after a crash. Bound page concurrency and deduplicate results. The 202 acknowledges persistence only."),
+    beat("8/11 7/11 4/7","Model routing + per-case tokens","Reported 2023 routes · proposed egress",
+      {routine:"GPT-3.5",complex:"GPT-4",meter:"Σ(input + output) per case",egress:"minimize text before HTTPS",unknown:"snapshots · savings · limits"},
+      "429 ⇒ back off within the case budget",
+      "One model simplifies dispatch. Tiering adds a classification decision. Compare correction rates and tokens per case before inferring savings. Historical payload controls were not audited.")
   ],
-  s03: [
-    ["w1 state jobs","w1 jobs","4/2 12/4","Capacity scenario","We ran EC2 and Celery. Suppose status checks slow down during an upload burst. The API and the workers may be competing for capacity.","Adding workers could make contention worse. Check API latency alongside queue age."],
-    ["bal w1 state jobs","bal w1","4/3 6/2","Alternative","A larger EC2 instance keeps deployment simple but leaves one failure point. An Application Load Balancer (ALB) can route around a failed replica.","With a single API target, the same process still handles every request."],
-    ["bal w1 w2 state jobs","w2 state","9/11 12/7","Proposed split","Rule out database waits first. If the API itself is saturated, route requests across healthy stateless replicas. Both read the same case records and can enqueue work.","Shared state makes either replica usable, but both still depend on the database."],
-    ["bal w1 w2 state jobs","jobs","9/10 12/4","Illustrative capacity","Suppose 25 pages arrive each minute. At 40 processed per minute, 450 queued pages drain in 30 minutes. A provider cap of 25 leaves the queue flat.","With fast status checks and no provider headroom, limit intake. Neither API replicas nor more workers can lift that cap."]
+  s03:[
+    beat("4/2 12/4 12/7","Status p95 vs oldest queued page","Synthetic load · shared-host hypothesis",
+      {"GET p95":"↑ · inspect API CPU / slots","DB waits":"↑ ⇒ trace SQL before scaling","job age":"↑ ⇒ check worker occupancy","provider":"429 ↑ ⇒ reduce concurrency"},
+      "Fast GET + old jobs ⇒ API replicas miss the bottleneck",
+      "Compare upload and no-upload intervals. Hold page mix fixed. A slow database can inflate both status time and job age. Inspect connection waits independently of host CPU."),
+    beat("4/10 12/4","ALB with one healthy target","Proposal · synthetic health check",
+      {vertical:"larger EC2 · same fault domain",ingress:"HTTPS → ALB → API A",probe:"GET /health → 200",failure:"A down ⇒ 0 healthy targets"},
+      "One target ⇒ no spare API capacity",
+      "A larger host avoids replica coordination. A load balancer needs another healthy destination to tolerate target loss. Historical ALB use and availability zones are unknown."),
+    beat("4/10 9/11 12/7","Stateless API replicas across AZs","ALB + AZ layout proposed · synthetic IDs",
+      {upload:"POST bytes → A → S3",status:"GET J-07 → B → PostgreSQL",dispatch:"either API → Redis → Celery",failure:"A down → retry via B",scale:"GET p95 ↑ · DB waits flat"},
+      "Shared DB down ⇒ both replicas lose status",
+      "Use shared job state and idempotent submission keys. A retry after target loss must recover the same job. This diagram assumes healthy storage and makes no database failover claim."),
+    beat("12/4 9/10","Queue drain under a provider cap","Synthetic · constant rates in pages/min",
+      {backlog:"Q₀ = 450 · λ = 25",service:"μ = min(workers, provider)",drain:"450 / (40 − 25) = 30 min",capped:"μ = 25 ⇒ ΔQ = 0",signal:"oldest age ↑ + spare quota"},
+      "μ ≤ λ ⇒ throttle intake or raise the cap",
+      "Assume a fixed page cost and no retries. Increase worker concurrency only when queue age rises and the provider has headroom. Adding web replicas leaves μ unchanged.")
   ],
-  s04: [
-    ["source broker exec","exec","4/7 10/4","Reported issue · synthetic crash","We saw duplicates and ordering problems. To explore a possible cause, imagine a worker disappearing after saving a page but before acknowledging it.","The historical recovery path is uncertain. How could a retry tell what was saved?"],
-    ["source broker exec ledger","ledger","10/6 12/3","Alternative","Acknowledging on receipt would cut repeat deliveries. A crash before the database write could then leave a missing page.","Waiting for commit permits retries, but an external call may still run twice."],
-    ["source broker exec ledger","ledger broker exec","12/3","Proposed replay","Key the result by case, revision and chunk. Commit it before acknowledging. On redelivery, look up that key and reuse a completed result.","The unique write protects the saved result. It cannot recover an unsaved provider response."],
-    ["source broker exec ledger triage","triage","4/7","Change trigger","If the same scan repeatedly fails, stop retrying and flag the page for review. Let other pages finish.","A partial case needs explicit gaps. Retrieval must distinguish a missing source from a negative answer."]
+  s04:[
+    beat("4/7 12/3 10/4","Worker crash after COMMIT, before ACK","Reported duplicates · synthetic trace",
+      {delivery:"J-07 / D2 / r1 / p42",broker:"in flight · late ACK",database:"result durable · 42 saved",failure:"worker exits · ACK absent",retry:"lease expiry → redelivery"},
+      "Missing ACK ≠ missing result",
+      "Assume at-least-once delivery with a visibility timeout. ACK confirms delivery to the broker. Duplicate and ordering problems were reported, but the recovery path and Celery settings are unknown."),
+    beat("10/6 12/3","Early ACK + crash before write","Synthetic counterexample · early ACK",
+      {t0:"p42 delivered",t1:"broker removes task",t2:"worker exits before INSERT",ledger:"41 saved · p42 missing",retry:"none from broker"},
+      "ACK ∧ no result ⇒ silent gap without reconciliation",
+      "Early acknowledgement suppresses redelivery. Compare expected pages to committed keys to find the missing page. The early ACK is a counterfactual variant of the pre-commit crash."),
+    beat("12/3 10/5 4/7","Redelivery hits the idempotency key","Proposed · synthetic replay",
+      {key:"K = (C7,D2,r1,p42,OCR)",guard:"UNIQUE(K) · check done first",hit:"reuse result → ACK",miss:"call → INSERT → COMMIT → ACK",race:"conflict → read winning row"},
+      "1 durable row per K ≠ exactly one provider call",
+      "A provider response lost before commit can incur a second charge. Use the same key on redelivery. A unique insert prevents duplicate saved results even if two workers miss the initial lookup."),
+    beat("4/7 10/6","Retry budget exhausted on p42","Proposed · synthetic retry limit",
+      {limit:"3 attempts per page",delay:"exponential backoff + jitter",terminal:"persist gap → ACK",status:"J-07 partial · p42 failed",review:"retry p42 after correction"},
+      "Missing source ⇒ abstain on dependent claims",
+      "A persistent OCR failure should leave a durable review item. Other pages continue. A partial case cannot prove that a fact is absent.")
   ],
-  s05: [
-    ["scope vec","scope vec","4/5 12/8","Synthetic miss","We built semantic search. Try it on a fictional question. How many boxes arrived? The closest passage is the plan. It says how many were expected.","Even within the right case, reading just the top hit saves tokens but leaves delivery unproven."],
-    ["scope vec lex","lex vec","12/8 5/5","Compare candidates","In the replay, taking three semantic hits finds the receipt but adds a conflicting date on another question. Exact words and reviewed fields can separate a receipt from a plan.","Exact matching alone can miss paraphrases or OCR errors. Keep the same reader and test both paths together."],
-    ["scope vec lex pack","scope pack","8/5 12/5 12/12","Proposed choice","Authorize the team and case first. Search only the active revision, using words and facts alongside semantic matches in parallel. Merge duplicate spans and prefer the receipt for delivery.","Reserve output space and keep citations whole. In a separate synthetic test, expanding from 4K to 8K admits conflicting evidence and the reader abstains."],
-    ["scope vec lex pack draft","pack draft","12/9 11/28","Synthetic timing · change trigger","Cite the receipt or abstain. Start with parallel hybrid search at 539 ms p95. Dense search with two reranked pairs took 654 ms against a 600 ms target in this replay.","If the receipt is missing, fix retrieval. If it ranks too low, test selective reranking on new cases. Keep it only if support improves within budget."]
+  s05:[
+    beat("4/5 12/5 12/8 11/28 10/11","Dense top-1 misses the receipt","Synthetic · plan A vs receipt B",
+      {query:"How many boxes arrived?",grant:"team T1 → case C7 · else 403",scope:"active r1 ∩ index E1",eligible:"5 / 7 spans · top 3 shown",gold:"B = received(9)"},
+      "A = planned(12) ⇒ no delivery evidence",
+      "Semantic search was reported. Ranking, index versions and the prompt are reconstructed. The plan and receipt quantities and their mapping to V11 scores are illustrative. Filter before ranking so another case cannot consume k. Join selected span IDs to facts on the same document, revision and page."),
+    beat("11/28 12/8 10/26","Candidate width vs rerank cutoff","V11 synthetic scores · A/B mapping illustrative",
+      {dense:"N=5 → top 3 includes B",lexical:"“received” → B · OCR risk",pairs:"score first 2 · tail unchanged",cutoff:"final k=1 → B",probe:"dense ≥ 0.90 would drop B"},
+      "B filtered upstream ⇒ reranker cannot recover it",
+      "The V11 replay has its field floor off. The 0.90 dense threshold is a counterexample. Compare order within each scorer, never raw scores across models. Merge lexical, fact and dense hits by span ID. A deadline miss restores the scoped first-stage order."),
+    beat("11/33 11/34 12/12 12/5","Retrieval miss vs context drop","V11 synthetic · date query · k=3",
+      {window:"4,096 − 384 instructions",chat:"− 1,200 query + history",schema:"− 320 − 1,024 output",budget:"1,168 incl. citations",drop:"720 > 648 left after 520"},
+      "8K admits conflicting date ⇒ abstain",
+      "Absent from candidates means a retrieval miss. Present but below k means a rank loss. A selected section may still exceed the token budget. Reassemble 512-token chunks, remove 64-token overlap once, deduplicate neighbors and keep citations intact."),
+    beat("12/5 12/9 12/10","Citation check + end-to-end p95","V12 synthetic · 80 events / 4 questions",
+      {support:"9 boxes → D2/r1/p42/B",citation:"9 [A] → wrong source",answer:"12 [B] → wrong value",absent:"no receipt → abstain",target:"p95 ≤ 600 ms · 80 totals"},
+      "Only parallel hybrid ≤ 600 ms here",
+      "A valid locator alone cannot prove the answer. Verify the event and quantity at the active span. Repeated timings supply four distinct questions. Test selective reranking on fresh cases before paying its latency cost.")
   ],
-  s06: [
-    ["r1 idx","r1","8/11 12/6","Synthetic correction","We took reviewer corrections. Suppose a lawyer replaces the receipt. The index still points to the old page, so a previously supported answer can now mislead.","Keeping the last answer available avoids a gap at the cost of showing a superseded value."],
-    ["r1 r2 idx","r2","10/10","Alternative","Rebuilding the entire case would simplify invalidation. A targeted refresh needs a map from each revision to chunks and facts.","That extra bookkeeping lets unrelated pages stay searchable."],
-    ["r2 idx gate","idx gate","12/6","Proposed correction","Quarantine the old entries and invalidate dependent summaries and answers. Admit the replacement only when the citation matches the active page.","While the index catches up, withhold affected claims and retain old approvals as history."],
-    ["r2 idx gate","gate","10/15 12/6","Change trigger","Require fresh review before exporting the revised draft. Replay the original question against the corrected page.","If the old citation survives, block export and trace the stale reference before adjusting ranking."]
+  s06:[
+    beat("8/11 12/6 10/10","Receipt r2 vs cached answer r1","Synthetic edit · proposed consistency check",
+      {source:"C7/D2 active_rev = r2",index:"B → r1 / E1",cache:"Q → 9 [B@r1]",read:"compare active_rev on hit",miss:"manual scan until rebuild"},
+      "cached.rev ≠ active_rev ⇒ suppress answer",
+      "Reviewer corrections were reported. Keeping the previous answer visible during reindexing reduces gaps but risks citing a superseded value. Changing the active revision must block stale reads immediately."),
+    beat("10/10 11/31","Reverse lookup for affected spans","Proposed · synthetic dependency map",
+      {lookup:"D2/r1 → chunks → facts",index:"(doc, rev, page, span, E1)",replace:"upsert D2/r2 only",retain:"independent documents",audit:"diff locators against SQL"},
+      "Missing dependency edge ⇒ rebuild wider scope",
+      "A full case rebuild avoids maintaining a reverse map. Targeted work saves recomputation only if the map includes derived facts, rollups and cited drafts. Dispatch from committed source revisions."),
+    beat("12/6 11/30","Index rebuild while r1 is quarantined","Synthetic edit · proposed read checks",
+      {evict:"r1 hits · summaries · answers",key:"T1/C7/rev/E1/query/settings",cache:"candidate IDs only",verify:"grant + live span on every hit",publish:"r2 coverage verified → swap"},
+      "Grant revoked or revision changed ⇒ discard hit",
+      "Pin the embedding and index versions. Reconcile rebuilt IDs against current PostgreSQL rows before publishing. Recheck access and revision after loading candidate IDs, including during concurrent edits."),
+    beat("10/15 12/6","Export r2 with r1 approval","Proposed · synthetic revision test",
+      {draft:"r2 → reopen B on p42",stale:"approve(r1) → 409",denied:"missing case grant → 403",current:"approve(r2) → export r2",history:"r1 approvals retained"},
+      "Recheck grant + revision at export commit",
+      "Replay the quantity question on the replacement. Bind review to the exact draft and source revision. If either changes during review, block export until the new evidence is approved.")
   ],
-  s07: [
-    ["suite retrieve","retrieve","4/5 7/9","Proposed control","We used semantic search. To test its contribution, freeze cases and label each supporting page or expected refusal. Compare words and facts alone with the same search plus semantic matches.","Keep each case in one split. Trace the receipt from candidate list to prompt to citation before blaming the reader."],
-    ["suite retrieve draft","draft","10/26","Synthetic comparison","In V10, widening from one hit to three raised page recall from 2/3 to 3/3. Yet supported answers fell from 2/3 to 1/3. Hybrid search with one hit supported all three.","The fourth question had no source. Score that refusal separately so a system that always abstains cannot win."],
-    ["suite retrieve draft perf","perf","11/30 12/9","Synthetic latency test","In V11, a 60 ms reranking deadline kept p95 at 599 ms. With a five-pair cap, all 80 calls fell back to the original order.","Only 67% of answerable events had support. Repeating four questions gives more timings, but the test still has only four questions."],
-    ["suite retrieve draft perf gate","gate","8/10 12/10","Synthetic release decision","In a separate V8 example, the challenger improves from 2/4 to 3/4 correct but adds an unsupported date. Reject it. Keep the control and add the failure to regression tests.","Block stale citations and cross-case evidence too. Require a clean gain on fresh cases before a shadow trial."]
+  s07:[
+    beat("7/9 10/26 12/10","Paired retrieval ablation","Proposed split · synthetic labels",
+      {split:"disjoint case IDs",freeze:"corpus · reader · k · prompt",gold:"3 source spans + 1 refusal",trace:"eligible → top k → pack → cite",review:"blind to retrieval variant"},
+      "Same case in train and test ⇒ discard comparison",
+      "Pair outputs by question. For each miss, log the first missing gold span ID. For a packed gold span, grade the claim and citation separately. Score fee refusal outside answerable recall."),
+    beat("10/26","Recall@3 rises, support falls","V10 synthetic · identical reader",
+      {recall:"gold page in top k / 3",support:"correct + cited / 3",noise:"2 → 9 distractors at k=3",conflict:"date + place withheld",fee:"1/1 abstention per setting"},
+      "Reject wider k · retest hybrid on OCR errors",
+      "The quantity miss clears at k=3, but extra material introduces two conflicts. Hybrid top-1 benefits from an exact cue on this fixture. Challenge it with paraphrases and new case IDs."),
+    beat("11/30 12/9","Rerank deadline restores dense order","V11 synthetic · 5 pairs · cache off",
+      {search:"max(42 + 45, 0) = 87 ms",total:"auth + search + pair + pack + TTFT + decode",event:"16+87+60+16+130+155 = 464 ms",p95:"sorted totals[76 of 80]",support:"67% of 60 answerable events"},
+      "599 ms p95 · all 80 reranks discarded",
+      "Search overlaps embedding plus vector scan with the lexical branch, disabled here. TTFT is model start to first token. Use the 76th complete request, never a sum of stage percentiles. Four unique questions cannot establish production gains."),
+    beat("8/10 12/10 12/7","Unsupported date vetoes release","Synthetic · 4 questions",
+      {paired:"2 wins · 1 loss",veto:"new unsupported date",guards:"leakage = stale citations = 0",shadow:"control serves · compare costs",rollback:"pin build · keep r2"},
+      "Veto ⇒ reject + add regression test",
+      "Only a clean held-out gain within latency, review and cost limits enters shadow. Inject stale evidence and cross-case IDs. Stop on any leak, pin the control and send affected cases to manual review.")
   ],
-  s08: [
-    ["own","own","4/5 12/11","Proposed baseline","We kept facts in PostgreSQL and originals in S3. Start by comparing the query with every eligible vector in the case. Keep the page links in the database.","An exact scan gives a recall reference for approximate search. It gets slower as the eligible set grows."],
-    ["own elastic","elastic","11/31 12/11","Local index","If exact search misses the latency budget, try an approximate nearest-neighbor index in Postgres. It can reduce search work while keeping updates close to the facts.","Building the index costs time. Check whether filtering leaves too few eligible hits, especially in small cases."],
-    ["own elastic trust","trust","11/32 12/11","Separate service","Move vectors out only if concurrent search interferes with case updates or needs independent capacity. A separate service can isolate that load.","Now access checks, correction replay and recovery must work across two stores. Measure lag after a page replacement."],
-    ["own elastic trust test","test own","12/11 12/7","Decision rule","Replay the lawyer’s question while the receipt changes. Compare recall with exact search, check p95 during updates and open the cited page from the draft.","Keep the simplest option that meets the budget and cites the current receipt. If a stale answer survives, stop rollout and return to manual review."]
+  s08:[
+    beat("4/5 12/11 11/31","Exact scan over eligible vectors","Proposed PostgreSQL path · synthetic IDs",
+      {scope:"T1 ∩ C7 ∩ active revision",vector:"span ID + embedding E1",work:"N eligible × d dimensions",rank:"cosine descending · k=2",control:"exact top 2 = {41, 42}"},
+      "Scoped scan p95 over budget ⇒ test ANN",
+      "PostgreSQL facts and semantic search were reported. Vector storage is unknown. The example maps illustrative IDs to the V11 bucket layout. Keep page links authoritative and record the exact neighbors per query."),
+    beat("11/31 11/32 12/11","IVF probe count vs overlap@2","V11 synthetic buckets · proposed local ANN",
+      {probe:"A={41,43,45} · B={42,44}",metric:"|ANN₂ ∩ exact₂| / 2",one:"3 scores · misses 42",both:"5 scores · exact work here",cost:"build time + filter underfill"},
+      "Fewer than k eligible hits ⇒ expand or scan",
+      "Compare a local Postgres approximate index with the same filtered exact scan. Overlap measures agreement with exact neighbors, not answer quality. Retain the scan if extra probes eliminate the work savings."),
+    beat("11/32 12/11","Vector service lags a committed edit","Proposed isolation · synthetic replay",
+      {trigger:"search stalls case writes",publish:"replay versioned upserts",return:"candidate IDs + revision",check:"SQL grant + revision join",lag:"t(searchable r2) − t(commit r2)"},
+      "Service returns r1 ⇒ reject and read source",
+      "A separate service isolates load but introduces a second recovery path. Replay duplicate and reordered edits. Reject older revisions, reconcile missing IDs and measure update lag under concurrent search."),
+    beat("12/11 12/7 11/32","Rollback during a receipt update","Proposed rollout · synthetic fault injection",
+      {control:"pin build + exact scan",t0:"replace receipt r1 → r2",t1:"query under concurrent writes",compare:"overlap@2 · p95 · active span",rollback:"app only · preserve r2"},
+      "Stale citation ⇒ stop rollout, manual review",
+      "Keep scoped exact search while it meets the budget. Add a local index only for measured latency pressure and isolate search only for measured contention. A standby index must reconcile to r2 before it can serve.")
   ]
 };
 // V8 pairs two parallel stories. The public copy omits the original opening.
@@ -81,46 +173,6 @@ const NS = "http://www.w3.org/2000/svg";
 const repo = document.querySelector('meta[name="stc-feedback-repository"]').content;
 const validRepo = /^[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+$/.test(repo);
 let active = -1, draft = null;
-function svg(name, attrs, parent, content) {
-  const el = document.createElementNS(NS,name);
-  for(const [k,v] of Object.entries(attrs)) el.setAttribute(k,v);
-  if(content != null) el.textContent = content;
-  parent.append(el);
-  return el;
-}
-const boxW=187, boxH=66;
-function draw(slide) {
-  const graph=$("graph");
-  graph.replaceChildren();
-  $("diagram-title").textContent=slide.title;
-  const nodes=new Map(slide.n.map(n=>[n[0],n]));
-  slide.e.forEach(([a,b])=>{
-    const A=nodes.get(a), B=nodes.get(b);
-    const [,, ,ax,ay]=A, [,, ,bx,by]=B;
-    const direct=Math.abs(ax-bx)>100;
-    let path;
-    if(a==="exec" && b==="broker"){
-      // Return acknowledgement runs above the delivery arrow.
-      path="M 568 55 V 20 H 348 V 50";
-    } else if(direct) {
-      const fromX=ax+(ax<bx?boxW:0), toX=bx+(ax<bx?-5:boxW+5);
-      const fromY=ay+boxH/2, toY=by+boxH/2;
-      const mid=(fromX+toX)/2;
-      path="M "+fromX+" "+fromY+" C "+mid+" "+fromY+", "+mid+" "+toY+", "+toX+" "+toY;
-    } else {
-      const x1=ax+boxW/2, x2=bx+boxW/2;
-      const y1=ay+(ay<by?boxH:0), y2=by+(ay<by?-5:boxH+5);
-      path="M "+x1+" "+y1+" L "+x2+" "+y2;
-    }
-    svg("path",{d:path,pathLength:"1",class:"edge"},graph);
-  });
-  slide.n.forEach(([,label,sub,x,y,type])=>{
-    const group=svg("g",{transform:"translate("+x+" "+y+")",class:"node "+(type||"")},graph);
-    svg("rect",{width:boxW,height:boxH,rx:10},group);
-    svg("text",{class:"label",x:11,y:27},group,label);
-    svg("text",{class:"sub",x:11,y:48},group,sub);
-  });
-}
 function resetDraft(){
   draft=null;$("feedback-preview").textContent="";$("feedback-preview").hidden=true;$("github-submit").hidden=true;$("github-submit").removeAttribute("href");$("download").hidden=true;$("feedback-status").textContent="";
 }
@@ -134,19 +186,27 @@ function render(index){
   const {slide,i,j,data}=frames[index];
   const previous=frames[active]?.slide;
   active=index;
-  const [visible,focus,page,phase,lede,trade]=data;
-  $("chapter").textContent=slide.tag+" · "+phase;
-  $("title").textContent=slide.title;
-  $("lede").textContent=lede;
-  $("tradeoff").textContent=trade;
-  $("proof").textContent=slide.proof;
-  $("caption").textContent=slide.cap;
+  const {pages,title,scope,fields,check,detail}=data;
+  $("chapter").textContent=slide.id.slice(1)+" / "+slide.tag;
+  $("title").textContent=title;
+  $("proof").textContent=scope;
+  $("fields").replaceChildren();
+  for(const [key,value] of Object.entries(fields)){
+    const term=document.createElement("dt"),definition=document.createElement("dd");
+    term.textContent=key;
+    definition.textContent=value;
+    $("fields").append(term);
+    $("fields").append(definition);
+  }
+  $("check").textContent=check;
+  $("scope").textContent=detail;
   $("sources").replaceChildren();
   const milestone=year[slide.id]?.[j];
   $("year").hidden=!milestone;
-  const refs=new Set(page.split(" "));
+  const refs=new Set(pages.split(" "));
   if(milestone){
     const [month,lesson]=milestone;
+    $("proof").textContent+=" · V8 fictional M"+month;
     $("year").textContent="V8 · Fictional year · Month "+month+" — "+lesson;
     const parity=slide.id==="s05" ? 1 : 2;
     if(!j)refs.add("8/"+parity);
@@ -158,12 +218,16 @@ function render(index){
     link.href="archive/v"+version+"-public.pdf#page="+p;
     link.target="_blank";
     link.rel="noopener";
-    link.textContent="V"+version+" · p. "+p+" ↗";
+    link.textContent="V"+version+" p."+p;
     $("sources").append(link);
   }
   $("count").textContent="Slide "+(i+1)+"/"+slides.length+" · Step "+(j+1)+"/"+stories[slide.id].length;
+  const focused=document.activeElement;
   $("prev").disabled=index===0;
   $("next").disabled=index===frames.length-1;
+  // A button disabled by its own keyboard activation loses native focus.
+  if(focused===$("prev") && index===0)$("next").focus({preventScroll:true});
+  if(focused===$("next") && index===frames.length-1)$("prev").focus({preventScroll:true});
   document.querySelectorAll("#rail button").forEach((button,k)=>{
     if(i===k)button.setAttribute("aria-current","true");
     else button.removeAttribute("aria-current");
@@ -174,48 +238,24 @@ function render(index){
     anchorOption(select,"slide:"+slide.id,"Slide "+(i+1)+" · "+slide.tag);
     if(previous) anchorOption(select,"transition:"+previous.id+"--"+slide.id,"Transition · "+previous.tag+" → "+slide.tag);
     resetDraft();
-    draw(slide);
   }
-  const shown=visible.split(" "), hot=focus.split(" ");
-  const labels=new Map(slide.n.map(([id,label])=>[id,label]));
-  const connections=[];
-  // Keep coordinates fixed as the synthetic example changes state.
-  const details={
-    s01:{case:j===1 ? "wait for all uploads" : "review page by page", review:j===3 ? "reviewer corrections" : "fact + page link"},
-    s02:{worker:j===3 ? "route by complexity" : "bounded page jobs"},
-    s03:{jobs:j===3 ? "25 in / 25 out per min" : "bounded background work"},
-    s04:{exec:["crash before ACK","early ACK risks loss","ACK after commit","stop repeated failures"][j],
-      ledger:["","missing on crash","reuse saved result","mark partial case"][j]},
-    s05:{vec:["top 1 · plan only","top 3 include receipt","match paraphrases","match paraphrases"][j], lex:"ID + document type",
-      pack:j===3 ? "hybrid · 539 ms p95" : "receipt + span ID", draft:"receipt or abstain"},
-    s06:{idx:["old page indexed","refresh pending","replacement indexed","verify on export"][j]},
-    s07:{retrieve:j===1 ? "3/3 pages at k = 3" : "did the receipt surface?",draft:j===1 ? "1/3 supported at k = 3" : "does the claim match?",
-      perf:j===2 ? "80/80 timeouts" : "p95, cost, review load", gate:"reject unsupported date"}
-  }[slide.id] || {};
-  const description=([id,,sub])=>details[id] || sub;
-  [...$("graph").children].forEach((el,k)=>{
-    const edge=slide.e[k];
-    const ids=edge || [slide.n[k-slide.e.length][0]];
-    if(!edge)el.children[2].textContent=description(slide.n[k-slide.e.length]);
-    const ack=edge && edge[0]==="exec" && edge[1]==="broker";
-    const on=ids.every(id=>shown.includes(id)) && (!ack || j>=2);
-    el.classList.toggle("shown",on);
-    el.classList.toggle("hot",ids.some(id=>hot.includes(id)));
-    if(edge && on)connections.push(ids.map(id=>labels.get(id)).join(" → ")+(ack ? " (ACK after commit)" : ""));
-  });
-  const summary="Focus on "+hot.map(id=>labels.get(id)).join(" and ")+". "+
-    slide.n.filter(([id])=>shown.includes(id)).map(node=>node[1]+" — "+description(node)).join(". ")+". "+connections.join(", ");
-  $("compact").replaceChildren();
-  for(const node of slide.n){
-    if(!shown.includes(node[0]))continue;
-    const item=document.createElement("li");
-    item.textContent=node[1]+" · "+description(node);
-    item.classList.toggle("hot",hot.includes(node[0]));
-    $("compact").append(item);
-  }
-  $("diagram-summary").textContent=summary;
-  $("diagram-text-body").textContent=summary;
-  $("focus-label").textContent="Focus · "+hot.map(id=>labels.get(id)).join(" + ");
+  drawScene(index);
+}
+
+const preference=globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+let motion=!preference?.matches;
+function setMotion(enabled){
+  motion=enabled;
+  $("motion").setAttribute("aria-pressed",String(enabled));
+  $("replay").disabled=!enabled;
+  if(!enabled)for(const anim of $("deck").getAnimations?.({subtree:true}) || [])anim.cancel();
+}
+function drawScene(index){
+  const {data,i,j}=frames[index];
+  const trace=illustrate(i,j,motion);
+  $("diagram-title").textContent=data.title;
+  $("diagram-summary").textContent=trace;
+  $("diagram-text-body").textContent=trace;
 }
 let timer=null;
 function pause(){
@@ -246,7 +286,10 @@ function restore(){
 slides.forEach((s,i)=>{
   const li=document.createElement("li"),b=document.createElement("button");
   b.type="button";
-  b.textContent=String(i+1).padStart(2,"0");
+  const number=document.createElement("span");
+  number.textContent=String(i+1).padStart(2,"0");
+  b.append(number);
+  b.title=s.tag;
   b.setAttribute("aria-label","Slide "+(i+1)+": "+s.tag);
   b.addEventListener("click",()=>move(frames.findIndex(f=>f.slide===s)));
   li.append(b);
@@ -255,9 +298,9 @@ slides.forEach((s,i)=>{
 $("prev").addEventListener("click",()=>move(active-1));
 $("next").addEventListener("click",()=>move(active+1));
 addEventListener("keydown",e=>{
-  if(e.defaultPrevented||e.altKey||e.metaKey||e.ctrlKey||e.shiftKey||e.target.closest?.("input,select,textarea,a,[contenteditable],#comments,details"))return;
-  const index=({ArrowLeft:active-1,ArrowRight:active+1,Home:0,End:frames.length-1})[e.key];
-  if(index!==undefined){e.preventDefault();move(index)}
+  if(e.defaultPrevented||e.isComposing||e.altKey||e.metaKey||e.ctrlKey||e.shiftKey||e.target.closest?.("input,select,textarea,button,a,summary,[contenteditable],[role=button],[role=slider],#comments,details"))return;
+  const index=({ArrowLeft:active-1,ArrowRight:active+1,PageUp:active-1,PageDown:active+1,Home:0,End:frames.length-1})[e.key];
+  if(Number.isInteger(index)){e.preventDefault();move(index)}
 });
 $("play").addEventListener("click",()=>{
   if(timer!==null){pause();return}
@@ -272,7 +315,29 @@ $("jump").addEventListener("click",e=>{
   $("anchor").focus();
   $("comments").scrollIntoView();
 });
-globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.addEventListener?.("change",pause);
+setMotion(motion);
+preference?.addEventListener?.("change",()=>{pause();setMotion(!preference.matches)});
+$("motion").addEventListener("click",()=>{
+  pause();
+  setMotion(!motion);
+  if(motion)drawScene(active);
+});
+$("replay").addEventListener("click",()=>{pause();drawScene(active)});
+// Pointer navigation should allow the next arrow key. Keep keyboard focus for Tab users.
+$("deck").addEventListener("click",e=>{
+  if(e.detail && e.target.closest?.("button"))$("deck").focus({preventScroll:true});
+});
+let swipe;
+$("scene").addEventListener("pointerdown",e=>{
+  swipe=e.pointerType==="touch" && e.isPrimary && !e.target.closest("button,a") ? e : null;
+});
+$("scene").addEventListener("pointercancel",()=>{swipe=null});
+$("scene").addEventListener("pointerup",e=>{
+  if(!swipe || swipe.pointerId!==e.pointerId)return;
+  const dx=e.clientX-swipe.clientX,dy=e.clientY-swipe.clientY;
+  swipe=null;
+  if(Math.abs(dx)>55 && Math.abs(dx)>2*Math.abs(dy))move(active+(dx<0?1:-1));
+});
 addEventListener("hashchange",restore);
 addEventListener("popstate",restore);
 restore();
