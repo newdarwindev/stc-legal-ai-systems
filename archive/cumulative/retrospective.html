@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Answering questions with citations · System design interview</title>
+<script src="../../routes.js"></script>
+<link rel="stylesheet" href="interview.css">
+</head>
+<body>
+<main class="reading">
+<a href="presentation.html">← Open the whiteboard</a>
+<article>
+<h1>Answering questions with citations</h1>
+<p>Design a system that answers questions over large document collections, with citations.</p>
+<p>I’d start at the other end of the request. Someone has clicked a citation. What do they see?</p>
+<nav aria-label="Sections">
+<a href="#scope">Scope</a><a href="#budget">Sizing</a><a href="#contract">API</a><a href="#paths">Baseline</a><a href="#replace">Failure</a><a href="#decide">Decision</a>
+</nav>
+
+<section id="scope">
+<a class="act-link" href="presentation.html#scope">01 · Scope ↗</a>
+<h2><a href="#scope">Start with the line a reader would open</a></h2>
+<p>“When does coverage start?” Page eight says, “Coverage starts on delivery.” I want a short answer, <em>on delivery</em>, with a link that opens that sentence in context. A link to the front of the document leaves most of the search to the reader.</p>
+<p>I’d ask three questions. Which documents can this request search? Must an edit appear immediately? How precisely must we locate the evidence?</p>
+<p>Assume one collection with uniform read access, checked on every request. Replacements can take time. Readers see the last published revision and can open the cited passage on the original page.</p>
+<p>That gives us three operations. Upload a document, ask a standalone question and inspect the evidence. Conversation history and web search can wait. Ask for the actual delivery date and, if this is all we have, the right response is “insufficient evidence.”</p>
+</section>
+
+<section id="budget">
+<a class="act-link" href="presentation.html#budget">02 · Sizing ↗</a>
+<h2><a href="#budget">Separate collection size from request rate</a></h2>
+<p>I’ll use round assumptions to choose a starting design. A million documents at ten pages each give ten million pages. At two passages per page, we have twenty million passages to search. I’d extract and index them once per revision.</p>
+<p>Suppose 95% of questions need a complete response within four seconds. That’s an end-to-end target, including any wait for a model. A long scan has no place on that clock. We can accept an upload now and expose its progress separately.</p>
+<p>At a steady ten questions per second, assume one model call per question and a mean service time of two seconds. That’s twenty calls in service on average. Twenty slots would leave no spare capacity for variation. I’d load-test with headroom before promising the tail latency.</p>
+</section>
+
+<section id="contract">
+<a class="act-link" href="presentation.html#contract">03 · API ↗</a>
+<h2><a href="#contract">Make “accepted” a promise we can keep</a></h2>
+<p><code>POST /documents</code> carries a collection, a document ID, the bytes and an idempotency key. I’d store immutable bytes first, then commit a revision and queued job together. Only then does the caller get <code>202</code> with both IDs. A retry with the same key and content gets that receipt back. Reusing the key for different bytes is a conflict.</p>
+<p><code>GET /jobs/{id}</code> exposes queued, processing, ready or failed. Ready means a complete revision has been published. A superseded job ends without publishing and reports why. A failed replacement leaves the prior revision available.</p>
+<figure>
+<div><b>Ask</b><span><code>POST /questions</code> with collection ID and question</span></div>
+<div><b>Answer</b><span>“On delivery” → policy, revision 1, page 8, highlighted span</span></div>
+<div><b>Abstain</b><span>Insufficient evidence in the published collection</span></div>
+<figcaption>A timeout is a service error. Reporting it as an abstention would hide a failure.</figcaption>
+</figure>
+<p>Each claim carries its own source coordinates. Opening a citation checks access again and resolves that exact revision. The page number alone could land on different words tomorrow.</p>
+</section>
+
+<section id="paths">
+<a class="act-link" href="presentation.html#paths">04 · Baseline ↗</a>
+<h2><a href="#paths">Draw one index between two paths</a></h2>
+<p>I’d start with a durable job table as the queue. Workers lease rows, read the stored files, extract text and split it into passages. Each passage keeps a link to its page and the span it came from. For a scan, keep the region on the image so a reader can check the transcription.</p>
+<figure>
+<div><b>Ingest</b><span>API → store file and queue job → workers → index</span></div>
+<div><b>Serve</b><span>API → retriever reads index → model → API checks citations</span></div>
+<div><b>Verify</b><span>Claim → authorized lookup → original page and span</span></div>
+<figcaption>These are responsibilities. The retriever can start as a function in the API.</figcaption>
+</figure>
+<p>After checking collection access, I’d start with lexical search over published passages. It’s easy to inspect which terms matched. A question about “cover” might miss a passage about “protection.” I’d compare semantic retrieval if those misses recur on held-out questions.</p>
+<p>Give the model a short list of passages, each with an ID. Require it to cite supplied IDs or abstain. Reject unknown IDs and fetch quotes from the stored source. This catches invented references. A real passage can still be used to support the wrong conclusion.</p>
+</section>
+
+<section id="replace">
+<a class="act-link" href="presentation.html#replace">05 · Failure ↗</a>
+<h2><a href="#replace">Replace the page while a question is running</a></h2>
+<p>Now the policy changes from delivery to payment. The edit sits behind a bulk import. The system can return a perfectly cited answer that is already out of date. Show the active revision and pending update so that delay is visible.</p>
+<p>If small edits regularly wait behind big jobs, give the table two lanes. Reserve a worker for small updates. When that lane is empty it can borrow a short bulk task, which bounds how long a new edit waits for that worker to return. Bulk jobs give up some throughput.</p>
+<p>Suppose a worker writes the corrected passage and dies before acknowledging it. Its lease expires. The next worker reads the same immutable input and uses the same extraction settings and span IDs. An upsert keyed by document, revision and span replaces the partial write. Acknowledge only after durable completion.</p>
+<figure>
+<div><b>Before</b><span>Question A pins revision 1 → “on delivery”</span></div>
+<div><b>Publish</b><span>Revision 2 is complete and still requested → switch active revision from 1 to 2</span></div>
+<div><b>After</b><span>Question B pins revision 2 → “on payment”</span></div>
+<figcaption>Question A can finish last. Its link still opens the sentence about delivery.</figcaption>
+</figure>
+<p>Stage the new passages out of view until all expected spans are searchable. In one transaction, check the newest requested revision and switch the active pointer. A late retry cannot roll it back. Filter retrieval to the published versions visible at the start of the read and carry those IDs through generation. Keep cited revisions for the promised lifetime of a citation.</p>
+</section>
+
+<section id="decide">
+<a class="act-link" href="presentation.html#decide">06 · Decision ↗</a>
+<h2><a href="#decide">Test the answer before buying capacity</a></h2>
+<p>Hold out entire collections. Have an independent reviewer mark answerability from the original pages, then judge each claim against its cited span without knowing which design produced it. Track the fraction of claims supported. The reviewer can reject a change that introduces a material unsupported claim even if it runs faster.</p>
+<p>Remove the only sentence about coverage and ask again. Among unanswerable questions, how often did we answer anyway? Among answerable questions, how often did we abstain? A system that always refuses looks excellent on the first measure alone.</p>
+<p>Replay the same question mix under load. Measure p95 time to a complete response at the API, split by answer and abstention as well as overall. Report errors and timeouts alongside it. Trace individual slow requests through retrieval, queue wait and generation. Adding stage percentiles would mix different requests.</p>
+<p>Here’s my next decision. Suppose we start with 32 concurrent model slots. At a sustained 12 calls per second and a two-second mean, we’d occupy 24 slots on average, or 75%. I’d use that as a review point. If model wait is growing and the four-second target is at risk, add inference capacity. If index reads are queuing instead, test a read replica with the same publication checks. If neither is waiting, keep the simpler design.</p>
+</section>
+</article>
+<footer><a href="presentation.html">Whiteboard</a><a href="../../history.html">Provenance &amp; archive</a></footer>
+</main>
+</body>
+</html>

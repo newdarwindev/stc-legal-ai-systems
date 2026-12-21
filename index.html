@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Answering questions with citations · System design interview</title>
+<meta name="description" content="Follow one citation from a manual to a live answer. Size the index, trace a correction through a busy queue and decide where to add capacity.">
 <script src="routes.js"></script>
 <link rel="stylesheet" href="whiteboard.css">
 <script defer src="ink.js"></script>
@@ -18,7 +19,7 @@
 </header>
 <main>
   <section aria-live="polite" aria-atomic="true">
-    <div id="topic">Act 01 · Scope</div>
+    <div class="heading"><div id="topic">Act 01 · Scope</div><span>Illustrative sizing · no production data</span></div>
     <h1>Design a system that answers questions over large document collections, with citations.</h1>
   </section>
   <div id="camera" role="group" aria-label="Whiteboard view" hidden>
@@ -27,7 +28,7 @@
     <button id="pan" title="Drag the board to explore">Pan</button>
     <span id="gesture"></span>
   </div>
-  <figure>
+  <figure aria-label="Cumulative system design whiteboard">
     <div id="canvas"><svg id="drawing" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 536" role="img" aria-describedby="detail"></svg></div>
     <figcaption aria-live="polite" aria-atomic="true">
       <h2 id="annotation"></h2>

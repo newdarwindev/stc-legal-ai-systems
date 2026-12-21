@@ -1,5 +1,6 @@
 // Preserve published fragments without borrowing historical feedback IDs.
 (() => {
+  const scriptBase = document.currentScript.src;
   function routeArchive() {
     const id = location.hash.slice(1);
     let page;
@@ -9,7 +10,7 @@
     } else if (/^(s0[1-8](-[2-4])?|comments)$/.test(id)) page = "legacy.html";
     else if (/^doc-(intake|retrieval|draft|gate)(-\d+)?$/.test(id)) page = "archive-board.html";
     else if (/^(cloud|recovery|chatops|review|evaluation|veto|rollout)(\/\d+)?$/.test(id)) page = "archive-talk.html";
-    if (page) location.replace(page + location.search + location.hash);
+    if (page) location.replace(new URL(page, scriptBase).href + location.search + location.hash);
   }
   routeArchive();
   addEventListener("hashchange", routeArchive);

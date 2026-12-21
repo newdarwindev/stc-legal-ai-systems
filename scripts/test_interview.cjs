@@ -10,12 +10,12 @@ const site = "https://newdarwindev.github.io/stc-legal-ai-systems/";
 const file = name => path.join(root,name);
 const read = name => fs.readFileSync(file(name),"utf8");
 const acts = {
-  scope:["Coverage starts","Which documents","Insufficient evidence"],
+  scope:["Timer starts","Which documents","Insufficient evidence"],
   budget:["20 M indexed","p95 ≤ 4 s","20 active calls"],
   contract:["202","GET /jobs","POST /questions"],
-  paths:["Workers","Retriever","Model"],
-  replace:["edit waits","Reserved","Retry","Payment"],
-  decide:["Independent review","Expect abstention","Separate wait","24 of 32"]
+  paths:["Workers","Retriever","Shared model pool"],
+  replace:["edit waits","Reserve edits","Retry","First click"],
+  decide:["Blind review","Expect abstention","Trace slow requests","24 of 32"]
 };
 assert.equal(read("index.html"),read("presentation.html"));
 for (const [name,digest] of Object.entries({
@@ -106,6 +106,13 @@ function inspect() {
             assert.ok(state.current.startsWith("Step "+(j+1)+" · "));
             assert.equal(state.source,site+"retrospective.html#"+id);
             assert.equal(state.motion,0);
+            if (voice) {
+              const spoken = voice[i].split("\n").filter(line=>line.startsWith("["));
+              const caption = await page.locator("#annotation").innerText();
+              assert.equal(state.current, "Step "+(j+1)+" · "+caption);
+              assert.equal(spoken.length,labels.length);
+              assert.ok(spoken[j].startsWith("["+(j+1)+" · "+caption+"] “"),url);
+            }
             if(voice && !j) {
               assert.equal(voice[i].split("\n")[0],`${i+1}. [${state.title}](${site}presentation.html#${id})`);
               assert.ok(voice[i].split("\n")[1].endsWith("]("+state.source+")"));
@@ -167,7 +174,7 @@ function inspect() {
       await page.waitForURL(site+after,{timeout:3000});
     }
     await page.goto(pathToFileURL(file("index.html")).href+"#replace/4");
-    assert.match(await page.locator("#drawing").textContent(),/Payment/);
+    assert.match(await page.locator("#drawing").textContent(),/First click/);
     await page.locator("footer a").click();
     for(const href of await page.locator("a").evaluateAll(links=>links.map(l=>l.href)))assert.ok(fs.existsSync(new URL(href)),href);
     assert.deepEqual(errors,[]);

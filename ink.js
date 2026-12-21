@@ -2,8 +2,8 @@
 // The center holds the example, the top is the write path and the bottom reads
 // back from right to left. Arrows use board coordinates, including their tips.
 function createInk() {
-  const ink = "#182e49", blue = "#1853c7", teal = "#007568", red = "#ae3d22";
-  const slate = "#455e78", paper = "#fff", ice = "#edf4ff", mint = "#e5f8f2";
+  const ink = "#172e38", blue = "#254baa", teal = "#006f61", red = "#af4121";
+  const slate = "#455d69", paper = "#fff", ice = "#eef3ff", mint = "#e4f6ef";
   const groups = [];
   let group;
   const add = (type, attrs, parent = group) => {
@@ -45,183 +45,192 @@ function createInk() {
     label(x+w/2,y+44,note,15,slate);
   }
 
-  // 01–03 · The question, its source and the unsupported follow-up.
-  cue(1,"source-proof", 465,249, [[815,249]]);
-  line("M342 184 Q462 182 588 184 Q610 184 610 205 L610 230 Q610 251 590 251 L399 251 L376 269 L379 251 H342 Q321 251 321 231 L321 204 Q321 184 342 184 Z",ink,2.6,paper);
-  label(465,210,"When does ",21,ink,650);
-  label(465,238,"coverage start?",21,ink,650);
-  label(459,296,"On delivery",24,blue,700);
-  line("M393 304 Q465 299 526 304",blue,2.5);
-  // The citation arrow ends at the exact line, even after publication changes.
-  line("M546 291 Q594 295 650 253 m-17 1 17-1-6 16",blue,3);
-  box(684,175,282,124,slate,"#e3ecf6",6);
-  box(676,182,282,124,slate,paper,6);
-  box(668,189,282,124,ink,paper,6);
-  left(686,217,"Policy",17,ink,650);
-  code(907,217,"p. 8",15);
-  line("M687 229 H926 M687 282 H925 M687 295 H850","#ccd8e5",4);
-  line("M681 242 L934 238 L936 266 L683 269 Z","none",0,"#ffe487");
-  label(808,260,"Coverage starts on delivery.",17,ink,680);
+  // 01–03 · A citation is a path back to a particular line.
+  cue(1,"source-proof",401,258,[[713,258]]);
+  line("M293 209 H504 Q525 209 525 230 V246 Q525 265 505 265 H335 L312 280 L316 265 H293 Q273 265 273 245 V230 Q273 209 293 209Z",ink,2.4,paper);
+  label(399,231,"When does the timer",18,ink,670);
+  label(399,255,"start in live mode?",18,ink,670);
+  label(399,301,"At launch",24,blue,720);
+  line("M342 311 Q402 308 455 311",blue,2.6);
+  wire("M473 294 Q522 294 567 261 m-15 2 15-2-6 14",blue);
+  box(589,202,264,96,slate,"#e0ece9",5);
+  box(582,209,264,96,ink,paper,5);
+  left(599,233,"Live mode",17,ink,680);
+  code(764,233,"v1 · p. 8",15);
+  line("M598 246 L829 243 L831 270 L599 273 Z","none",0,"#ffe68d");
+  label(714,264,"Timer starts at launch.",18,ink,680);
+  line("M601 283 H828 M601 294 H762","#cfdee1",3);
 
-  cue(2,"bounds",159,222);
-  highlight(20,176,184);
-  left(25,192,"Which documents?",18,ink,680);
-  left(25,215,"One authorized collection",16,slate);
-  left(25,237,"Edits can take time",16,slate);
-  left(25,259,"Open the exact passage",16,slate);
-  line("M254 190 Q265 190 265 204 V215 Q265 225 278 225 Q265 225 265 236 V245 Q265 257 254 257",blue);
-  right(279,225,311,blue);
+  cue(2,"bounds",148,246);
+  highlight(16,197,176);
+  left(21,213,"Which documents?",17,ink,680);
+  left(21,237,"One authorized collection",16,slate);
+  left(21,259,"Edits can wait",16,slate);
+  left(21,281,"Open the exact span",16,slate);
+  line("M233 207 q9 0 9 11 v14 q0 12 11 12 q-11 0-11 12 v11 q0 11-9 11",blue);
+  right(253,244,266,blue);
 
-  cue(3,"missing-date",155,296);
-  left(25,293,"What day was delivery?",17,ink,650);
-  highlight(20,301,190);
-  left(25,317,"Insufficient evidence",17,red,650);
-  line("M232 289 H243 V311 H232 m6-4-6 4 6 4",red);
-  left(25,343,"Upload → ask → verify",15,slate,610);
+  cue(3,"missing-date",155,320);
+  left(21,310,"What time was launch?",16,ink,660);
+  highlight(16,318,186);
+  left(21,334,"Insufficient evidence",17,red,670);
 
-  // 04–06 · Size the shared index, time the API and reserve space for inference.
-  cue(4,"passage-count",1118,82);
-  label(1123,29,"1 M docs × 10 pages × 2",16,slate);
-  highlight(1009,38,229);
-  label(1123,54,"20 M indexed passages",18,teal,680);
-  box(1012,76,222,56,teal,mint);
-  line("M1031 93 C1031 85 1057 85 1057 93 V115 C1057 123 1031 123 1031 115 Z M1031 93 C1031 101 1057 101 1057 93 M1031 104 C1031 112 1057 112 1057 104",teal,1.8);
-  label(1141,99,"Passage index",19,teal,680);
-  label(1141,120,"Split once on upload",15,slate);
+  // 04–06 · Put each assumption on its own resource. No observed rates.
+  cue(4,"passage-count",1110,74,[[145,72]]);
+  node(19,43,178,"File store","Immutable originals",teal,mint);
+  label(108,124,"Assume 1M docs",16,teal,640);
+  label(108,145,"× 10 pages each",16,slate);
+  label(1110,27,"Assume 2 passages / page",16,slate);
+  box(986,43,250,56,teal,mint);
+  label(1111,64,"Passage index",19,teal,680);
+  highlight(1010,71,203);
+  label(1111,88,"20 M indexed passages",16,ink,640);
 
-  cue(5,"api-deadline",1124,438);
-  line("M1028 427 v8 h205 v-8",blue);
-  highlight(1053,445,155);
-  label(1130,461,"API p95 ≤ 4 s",19,blue,680);
-  label(1130,483,"Includes model wait",16,slate);
+  cue(5,"api-deadline",1143,446);
+  line("M1056 432 V439 H1238 V432",blue);
+  highlight(1055,448,184);
+  label(1147,464,"Target · API p95 ≤ 4 s",16,blue,680);
+  label(1147,485,"Includes slot wait",15,slate);
 
-  cue(6,"mean-demand",606,469);
-  label(620,449,"10 questions/s × 2 s mean",16,slate);
-  highlight(534,456,174);
-  label(620,472,"≈ 20 active calls",19,blue,680);
-  line("M552 479 Q615 475 690 479",blue,2);
+  cue(6,"mean-demand",485,403);
+  label(487,354,"Assume 10 questions/s × 2 s mean",15,slate);
+  box(366,364,242,62,blue,ice);
+  label(487,387,"Shared model pool",19,blue,690);
+  highlight(378,395,218);
+  label(487,411,"20 active calls / 32 slots",17,ink,660);
+  label(487,446,"Baseline · 1 call per question",15,slate);
 
-  // 07–09 · Write receipt and job status are attached to the actual job table.
-  cue(7,"upload-receipt",158,86, [[468,86]]);
-  code(121,29,"POST /documents",16,teal);
-  label(121,53,"Document ID + retry key",15,slate);
-  node(25,76,192,"Upload API","Receive file");
-  right(219,104,259);
-  node(265,76,144,"File store","Save bytes");
-  right(411,104,465);
-  node(472,76,178,"Job table","Commit job + rev");
-  wire("M506 134 V144 Q506 159 491 159 H210 Q196 159 196 145 V136 m-5 8 5-8 5 8");
-  highlight(20,149,163);
-  left(25,164,"202 · job + rev IDs",16,teal,670);
+  // 07–09 · One database transaction covers jobs and revision records.
+  cue(7,"upload-receipt",399,79,[[151,73],[580,72]]);
+  code(108,27,"POST /documents",16,teal);
+  right(199,71,227);
+  node(233,43,193,"Job queue","Cap · 600 open pages",teal,mint);
+  node(460,43,201,"Revision records","Active ID + page spans",teal,mint);
+  line("M427 71 H459",teal,2);
+  add("circle",{cx:443,cy:71,r:5,fill:teal});
+  highlight(229,10,201);
+  label(330,26,"202 · job + rev IDs",17,teal,670);
+  line("M233 108 V115 H661 V108",teal,1.7);
+  label(447,136,"Durable · file + job + revision",16,teal,620);
 
-  cue(8,"job-status",532,68);
-  code(536,22,"GET /jobs/{id}",15,teal);
-  highlight(415,28,244);
-  label(536,43,"Queued → processing → ready",15,ink,610);
-  label(536,63,"Failed? Keep last good",15,red);
+  cue(8,"job-status",574,86,[[367,167]]);
+  code(560,27,"GET /jobs/{id}",16,teal);
+  highlight(224,154,241);
+  label(345,170,"Queued → processing → ready",15,ink,620);
+  label(574,170,"Failed? Keep last good",15,red,610);
 
-  cue(9,"question-contract",1129,388, [[142,388]]);
-  highlight(1048,336,165);
-  code(1130,351,"POST /questions",16,blue);
-  node(1028,362,206,"Question API","Collection ID + query",blue,ice);
-  node(25,362,222,"Claim + citation","Doc · revision · page · span",blue,ice);
-  label(136,440,"Timeout = service error",15,red,620);
-  wire("M249 390 H272 Q286 390 286 376 V342 Q286 323 302 323 H446 Q459 323 459 310 m-5 7 5-7 5 7",blue);
+  cue(9,"question-contract",1141,397,[[171,397]]);
+  highlight(1061,339,174);
+  code(1147,355,"POST /questions",16,blue);
+  node(1056,365,182,"Question API","Collection + query",blue,ice);
+  node(19,365,168,"Cited claim","Doc · rev · page · span",blue,ice);
+  label(103,445,"Timeout = error",15,red,650);
+  wire("M105 363 V349 H254 Q265 349 265 338 V310 Q265 295 280 295 H333 m-8-5 8 5-8 5",blue);
 
-  // 10–12 · A durable queue feeds the index. The same index feeds retrieval.
-  cue(10,"ingestion",849,102, [[560,104]]);
-  node(730,76,156,"Workers","Read + split");
-  right(652,104,723);
-  right(888,104,1005);
-  highlight(920,73,57);
-  label(947,88,"Spans",15,teal,600);
-  // Stored files bypass the queue. Bridge over the receipt return.
-  wire("M337 134 V151 C351 151 351 167 337 167 V171 H791 Q808 168 808 151 V136 m-5 8 5-8 5 8");
-  label(660,155,"Bytes + page coordinates",15,teal,610);
+  // 10–12 · The queue contains references. Workers fetch the bytes separately.
+  cue(10,"ingestion",796,89,[[358,150],[1107,70]]);
+  line("M683 12 V142",red,1.6).setAttribute("stroke-dasharray","5 6");
+  highlight(722,10,155);
+  node(708,43,185,"Workers","OCR → extract → write");
+  label(800,26,"Replaceable",16,slate,620);
+  right(895,71,979);
+  label(937,59,"Spans",15,teal,620);
+  wire("M255 100 V109 C268 109 268 121 255 121 V147 H752 Q763 147 763 136 V105 m-5 8 5-8 5 8");
+  wire("M108 152 V180 H811 Q824 180 824 167 V105 m-5 8 5-8 5 8");
+  label(776,171,"Bytes",15,teal,640);
+  label(720,140,"Lease",15,teal,640);
 
-  cue(11,"retrieval",866,371, [[1103,191]]);
-  node(788,362,170,"Retriever","Keyword rank");
-  back(1026,390,964);
-  label(992,381,"Access",14,blue,630);
-  wire("M1010 119 H991 Q979 119 979 132 V319 Q979 332 966 332 H887 Q873 332 873 346 V356 m-5-8 5 8 5-8");
-  highlight(721,333,124);
-  label(782,348,"Published only",15,teal,620);
+  cue(11,"retrieval",931,403,[[947,167]]);
+  node(862,365,158,"Retriever","Keyword rank");
+  back(1054,393,1026);
+  label(941,444,"Check access first",15,blue,650);
+  wire("M1011 101 V110 Q1011 118 998 118 H916 Q900 118 900 134 V359 m-5-8 5 8 5-8");
+  wire("M661 83 H674 V137 Q690 147 674 157 V171 Q690 180 674 189 H865 Q881 189 881 205 V359 m-5-8 5 8 5-8");
+  highlight(860,449,162);
+  label(941,465,"Published IDs only",15,teal,640);
 
-  cue(12,"checked-response",413,392, [[623,393]]);
-  node(536,362,168,"Model","Cite or abstain");
-  back(786,390,710);
-  label(748,381,"Top IDs",15,blue,610);
-  node(320,362,148,"Verify IDs","Quote from store");
-  back(534,390,474);
-  back(318,390,254);
-  highlight(328,333,134);
-  label(394,348,"Valid ID ≠ proof",15,red,640);
+  cue(12,"checked-response",734,404,[[492,466],[266,393]]);
+  // Two branches from the same passage set meet at a single admission point.
+  line("M860 393 H852 Q842 393 842 383 V377 Q842 368 832 368 H640 Q630 368 630 378 V393",blue,2.2).dataset.route="direct";
+  line("M852 393 Q842 393 842 403 V410 Q842 420 832 420 H640 Q630 420 630 410 V393",blue,2.2).dataset.route="compare";
+  back(674,368,658);
+  back(674,420,658);
+  add("circle",{cx:630,cy:393,r:5,fill:blue,"data-join":"pool"});
+  back(625,393,611);
+  label(736,357,"Direct evidence",15,ink,660);
+  label(736,388,"Draft once",15,blue,660);
+  label(736,411,"Conflict · +1 check",15,blue,650);
+  label(736,443,"No support → abstain",15,red,640);
+  node(213,365,127,"Verify IDs","Quote source");
+  back(364,393,345);
+  back(211,393,192);
+  highlight(370,454,235);
+  label(487,470,"Tokens per question · 2,000 max",15,blue,650);
+  label(487,491,"1,200 + 600 = 1,800 used",16,ink,650);
+  for (const [x,w,fill] of [[377,132,blue],[509,66,teal],[575,22,"#c9d5df"]])
+    add("rect",{x,y:497,width:w,height:5,fill,"data-meter":"tokens"});
 
-  // 13–16 · Faults and recovery modify the same queue, worker and index.
-  cue(13,"blocked-edit",802,69, [[1116,210]]);
-  highlight(709,10,211);
-  label(814,25,"Bulk import → edit waits",16,red,680);
-  line("M705 19 H684 Q677 19 677 28 V94 m-5-8 5 8 5-8",red);
-  left(1007,219,"Edit → payment",16,red,680);
-  left(1007,241,"v1 live · v2 pending",16,red);
-  line("M1224 134 V227 Q1224 237 1212 237 H1173",red);
+  // 13–16 · All three service rates refer to the same scanned input pages.
+  cue(13,"blocked-edit",1087,245,[[405,326],[555,326],[329,91]]);
+  left(925,173,"Scan capacity · synthetic pages/min",16,ink,670);
+  for (const [stage,rate,y] of [["OCR",80,200],["Model",40,227],["DB",90,254]]) {
+    left(925,y+5,stage,15,slate,620);
+    const w=rate*2.25;
+    add("rect",{x:990,y:y-7,width:w,height:14,rx:3,fill:rate===40?"#d3562d":"#56a698","data-stage":stage});
+    left(999+w,y+5,String(rate),16,ink,670);
+  }
+  line("M1080 183 V270",red,2.5).dataset.limit="40";
+  label(1080,288,"Limit 40 · 40k tokens/min ÷ 1k/page",15,red,670);
+  highlight(927,296,298);
+  label(1080,312,"60 in − 40 out = +20 pages/min",16,red,670);
+  label(1080,333,"600 pages in 30 min from empty",15,slate,590);
+  left(280,331,"Bulk import → edit waits",16,red,660);
+  left(493,331,"v1 live · v2 pending",16,red,620);
 
-  cue(14,"reserved-worker",788,73);
-  box(710,36,204,30,teal,mint,7);
-  highlight(719,42,187);
-  label(812,57,"Reserved edit worker",16,teal,680);
-  wire("M642 76 V61 Q642 51 654 51 H667 Q677 38 687 51 H705 m-7-5 7 5-7 5");
-  wire("M916 51 H939 Q953 51 953 66 V73 H992 Q1002 73 1002 83 H1007 m-7-5 7 5-7 5");
-  label(689,125,"Bulk",15,teal,620);
+  cue(14,"reserved-worker",1084,178,[[775,99]]);
+  highlight(924,132,312);
+  left(929,148,"Reserve edits",15,teal,650);
+  left(1050,148,"2× OCR → still 40/min",15,red,650);
+  wire("M922 143 H911 Q900 128 889 143 H876 Q857 143 857 128 V105 m-5 8 5-8 5 8");
 
-  cue(15,"durable-retry",1111,149);
-  line("M924 97 L938 111 M938 97 L924 111 M931 113 V154 H966 Q979 134 992 154 H1001",red,2.6);
-  left(1007,159,"Crash → lease expires",16,red,680);
-  highlight(1003,166,197);
-  left(1007,181,"Retry · doc + rev + span",16,ink,600);
-  line("M1007 190 H1206",red,1.5);
+  cue(15,"durable-retry",1080,104,[[779,89]]);
+  line("M930 65 l13 13 M943 65 l-13 13 M937 80 V98 H974 V109",red,2.6);
+  highlight(1019,107,216);
+  label(1126,123,"Retry · doc + rev + span",16,red,680);
+  label(721,118,"Crash",15,red,650);
 
-  cue(16,"atomic-publish",1118,267);
-  highlight(1003,255,203);
-  left(1007,270,"Latest + ready → commit",16,teal,680);
-  left(1007,293,"v1 · Delivery",16,slate,600);
-  left(1121,293,"v2 · Payment",16,teal,660);
-  line("M1005 277 H1211 M1110 282 V298",teal,1.6);
-  wire("M1224 239 V255");
-  line("M1224 254 l10 10 -10 10 -10-10 Z",teal,2,mint);
-  wire("M1219 264 l4 4 6-8");
-  left(1007,316,"Old read",15,slate);
-  left(1121,316,"New read",15,teal);
-  add("line",{x1:1005,y1:235,x2:1166,y2:235,stroke:red,"stroke-width":1.7,"data-supersedes":"blocked-edit"});
+  cue(16,"atomic-publish",736,311,[[554,90]]);
+  highlight(662,315,192);
+  left(667,331,"v2 live · First click",16,teal,680);
+  right(643,325,661);
+  line("M582 310 V314 H846 V310",teal,1.6);
+  label(551,198,"Latest + ready → switch",15,teal,650);
 
-  // 17–20 · Check support at output, latency at the API and load at the model.
-  cue(17,"blind-review",142,472);
-  line("M25 425 H16 V462 H25",teal);
-  highlight(27,451,179);
-  left(32,467,"Independent review",17,teal,680);
-  left(32,490,"Supported claims / all claims",15,ink);
-  left(32,513,"Blind · held-out collections",15,slate);
+  // 17–20 · Evidence checks stay beside the output, load beside the pool.
+  cue(17,"blind-review",162,477);
+  line("M19 452 H156",teal,1.6);
+  highlight(15,458,166);
+  left(19,474,"Blind review · A/B",16,teal,680);
+  left(19,496,"Supported claims",15,ink);
+  left(19,517,"÷ all claims",15,slate);
 
-  cue(18,"evidence-test",358,476);
-  line("M246 418 V429 Q246 440 256 440 H265 V517",teal);
-  highlight(275,439,111);
-  left(279,454,"Remove line",16,ink,650);
-  left(279,474,"Expect abstention",15,teal);
-  left(279,499,"Restore line",16,ink,650);
-  left(279,519,"Count false refusals",15,teal);
+  cue(18,"evidence-test",262,471);
+  line("M178 452 V517",teal,1.6);
+  left(192,457,"Remove the line",15,ink,660);
+  left(192,477,"Expect abstention",15,teal,620);
+  left(192,498,"Restore the line",15,ink,660);
+  left(192,518,"Count false refusals",15,teal,620);
 
-  cue(19,"latency-trace",878,461, [[1108,469]]);
-  label(1130,508,"Log errors + timeouts",16,red,620);
-  highlight(786,433,187);
-  label(878,449,"Trace slow requests",17,blue,670);
-  label(878,471,"Separate wait, search, generation",15,slate);
-  line("M803 426 V432 H952 V426",blue);
+  cue(19,"latency-trace",947,489,[[1147,483]]);
+  highlight(834,478,197);
+  label(941,494,"Trace slow requests",16,blue,660);
+  label(941,518,"Search → wait → model",15,slate);
+  label(1147,514,"Tokens / answer",15,blue,630);
 
-  cue(20,"capacity-check",620,488, [[878,489]]);
-  highlight(490,487,261);
-  label(620,503,"12/s × 2 s = 24 of 32 slots · 75%",16,blue,680);
-  label(620,524,"Model wait → add slots",15,ink,600);
-  label(878,503,"Read lag → try a replica",16,teal,680);
-  label(878,524,"Target met with room → stop",15,ink,600);
+  cue(20,"capacity-check",514,484,[[743,475],[1114,475]]);
+  highlight(357,504,325);
+  left(362,520,"20% second calls → 24 of 32 slots · 75%",16,blue,680);
+  left(630,470,"Wait ↑ & p95 > 4 s?",15,ink,630);
+  left(630,491,"Test more slots",15,blue,640);
   return groups;
 }
