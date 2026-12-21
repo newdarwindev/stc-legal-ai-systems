@@ -2,42 +2,42 @@
   // Each cue owns exactly one retained ink group. Links use local step numbers.
   const acts = [
     ["scope","Scope","Design a system that answers questions over large document collections, with citations.",
-      "Start with the line a reader would open",[
-        [1,"Point to the sentence","The answer links directly to “Coverage starts on delivery” on page 8."],
-        [2,"Clarify the bounds","Readers with access can search the whole collection. Updates can wait. Citations open the exact passage."],
-        [3,"Change the question","The page gives no delivery date. Without another source, decline to answer. Web search and chat history are out of scope."]
+      "What should a citation open?",[
+        [1,"Follow the answer","“At launch” cites the exact sentence on page 8 of revision 1."],
+        [2,"Set the scope","Check collection access. Allow delayed updates so a scan never blocks a question."],
+        [3,"Ask for the clock time","An event gives no time of day. With no other evidence, abstain. Keep this as a test case."]
       ]],
-    ["budget","Sizing","How much work fits in one question?",
-      "Separate collection size from request rate",[
-        [4,"Estimate the index","Assume ten pages per document and two passages per page. Read and split each document once on arrival."],
-        [5,"Set the clock","Aim to finish 95% of questions within four seconds, including model wait. Process uploads separately."],
-        [6,"Estimate concurrent calls","Assume one call per question. Twenty calls run at once on average. Leave room for bursts and test under load."]
+    ["budget","Sizing","How much can we do while the reader waits?",
+      "Size the index and the answering pool",[
+        [4,"Count passages","Assume 1M documents × 10 pages × 2 passages per page. Index those 20M passages once per revision."],
+        [5,"Set a response target","Target 4 s end to end at p95. Search, slot wait, generation and citation checks all spend that time."],
+        [6,"Size the first pool","10 questions/s × 1 call × 2 s mean gives 20 active calls. Try 32 slots. Measure p95 under load."]
       ]],
-    ["contract","API","What can the API promise?",
-      "Make “accepted” a promise we can keep",[
-        [7,"Write the upload receipt","Store the bytes, then commit the revision and job together. Retrying the same upload returns both IDs again."],
-        [8,"Poll the job","Ready means the entire revision is searchable. If the new file fails, readers keep the last good revision."],
-        [9,"Specify the answer","Each claim identifies a document, revision, page and span. Missing evidence allows abstention. A timeout is an error."]
+    ["contract","API","When can we say an upload is safe?",
+      "Give the caller a receipt before a result",[
+        [7,"Commit before replying","Cap unfinished work at 600 pages. Reserve room and commit the job and revision after storing the file."],
+        [8,"Separate queued from ready","Publish only a complete, searchable revision. Keep the prior one live if the job fails."],
+        [9,"Return evidence per claim","Cite document, revision, page and span. Track timeouts as errors so they never inflate abstention counts."]
       ]],
-    ["paths","Baseline","Where do the two paths meet?",
-      "Draw one index between two paths",[
-        [10,"Draw ingestion","Workers claim jobs from the durable table and index passages. Keep page coordinates to check scans against the original."],
-        [11,"Draw retrieval","Check access first. Rank published passages by keyword. Test semantic search if paraphrases keep slipping through."],
-        [12,"Close the loop","Reject IDs outside the supplied passages. Fetch quotes from the store and check whether the text supports the claim."]
+    ["paths","Paths","Which questions deserve a second call?",
+      "Spend a second call only on evidence",[
+        [10,"Lease the work","Workers fetch originals by reference, read scans, extract spans and write the index. Keep page coordinates with each span."],
+        [11,"Pin the published revision","Check access, then rank only published passages by keyword. Carry their exact revision IDs through the answer."],
+        [12,"Share one token budget","After 1,200 tokens, 800 remain. Compare conflicting headings once if time allows. Abstain if support is missing."]
       ]],
-    ["replace","Failure","What if an update gets stuck?",
-      "Replace the page while a question is running",[
-        [13,"Queue a correction","Coverage now starts on payment. Bulk work delays the edit, so show readers that v1 is live and v2 is pending."],
-        [14,"Split the queue","Reserve a worker for edits. It can borrow short bulk jobs when idle. Faster corrections cost some bulk throughput."],
-        [15,"Crash after a write","After the lease expires, repeat extraction with the same settings and replace the same span. Acknowledge only durable writes."],
-        [16,"Switch the pointer","Publish atomically once the newest revision is fully searchable. Earlier reads stay on v1. Both citations still open."]
+    ["replace","Failure","Why is a one-line correction still waiting?",
+      "Find the limit before adding workers",[
+        [13,"Fill the queue","Scans arrive at 60 pages/min. Extraction can clear 40. The queue grows by 20 pages/min and fills from empty in 30 minutes."],
+        [14,"Reserve room for edits","Doubling OCR still yields 40 pages/min. Reserve edit capacity. At 60 pages/min, extraction needs 60k tokens/min to keep up."],
+        [15,"Crash after the write","The file, job and revision survive. After lease expiry, retry with stable span IDs. Acknowledge only durable writes."],
+        [16,"Switch once, atomically","Publish only the latest complete revision. Keep each answer pinned to the exact revision it used."]
       ]],
-    ["decide","Decision","How would I know what to change next?",
-      "Test the answer before buying capacity",[
-        [17,"Check the claim","A reviewer checks claims against cited passages without seeing the design version. A serious new unsupported claim can block release."],
-        [18,"Remove the evidence","Count answers without support when the line is missing. Restore it and count refusals on answerable questions."],
-        [19,"Trace a slow response","Run the same question mix under load. Measure API p95 and errors, then trace search, slot wait and generation."],
-        [20,"Choose the next investment","At 75% occupancy, check the four-second target. Add slots for model wait or try a replica for slow reads. Stop if there’s headroom."]
+    ["decide","Decision","What would make us change the design?",
+      "Test the extra call against its cost",[
+        [17,"Compare the same cases","A drafts once. B may compare conflicting passages. Pair each question and revision. Check span IDs, quotes and support."],
+        [18,"Measure both mistakes","Remove the evidence, then restore it. Compare unsupported answers per answer and false abstentions per answerable question."],
+        [19,"Replay the same load","Compare p95, errors and total tokens per answered question. Keep B only if citation quality improves within budget."],
+        [20,"Price the second call","Assume 20% take a second call. Mean occupancy is 75%. Test more slots if wait drives p95 above 4 s. Hold if on target."]
       ]]
   ];
   const el = id => document.getElementById(id);

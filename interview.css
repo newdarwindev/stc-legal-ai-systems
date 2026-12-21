@@ -114,3 +114,27 @@ footer a{color:inherit}
   .reading nav,.reading footer,.reading>a{display:none}
   a{text-decoration:none}
 }
+
+/* The three figures are complete without script, including in print. */
+.reading figure svg {
+  display:block; width:100%; max-width:480px; height:auto; margin:auto;
+  font:650 13px system-ui,sans-serif; text-anchor:middle; fill:var(--ink);
+  print-color-adjust:exact; -webkit-print-color-adjust:exact;
+}
+.reading figure svg .start { text-anchor:start }
+.reading figure svg .note { font-weight:520; fill:#405567 }
+.reading figure svg .green { fill:var(--accent) }
+.reading figure svg path { stroke:var(--accent); stroke-width:1.7; fill:none; stroke-linejoin:round }
+.reading figure svg rect { fill:#e4f6ef; stroke:var(--accent); stroke-width:1.5 }
+.reading figure svg .plain { fill:white; stroke:var(--ink) }
+.reading figure svg .read { fill:#eef3ff; stroke:#254baa }
+.reading figure svg .blue { stroke:#254baa }
+.reading figure svg .rates rect { fill:#56a698; stroke:none }
+.reading figure svg .rates [data-stage="Model"] { fill:#d3562d }
+.reading figure svg .boundary { stroke:#af4121; stroke-dasharray:4 5 }
+.reading figure svg .limit { stroke:#af4121; stroke-width:2.5 }
+.reading figure svg .warning { fill:#af4121 }
+@media print {
+  .reading figure svg { max-width:98mm }
+  .reading figure { margin:10pt auto; padding:8pt 0 }
+}

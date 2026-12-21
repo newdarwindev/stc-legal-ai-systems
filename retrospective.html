@@ -13,78 +13,126 @@
 <article>
 <h1>Answering questions with citations</h1>
 <p>Design a system that answers questions over large document collections, with citations.</p>
-<p>I’d start at the other end of the request. Someone has clicked a citation. What do they see?</p>
+<p>How much extra model time would I spend to improve a citation? I’d compare one pass with a second call reserved for conflicting evidence.</p>
 <nav aria-label="Sections">
-<a href="#scope">Scope</a><a href="#budget">Sizing</a><a href="#contract">API</a><a href="#paths">Baseline</a><a href="#replace">Failure</a><a href="#decide">Decision</a>
+<a href="#scope">Scope</a><a href="#budget">Sizing</a><a href="#contract">API</a><a href="#paths">Paths</a><a href="#replace">Failure</a><a href="#decide">Decision</a>
 </nav>
 
 <section id="scope">
 <a class="act-link" href="presentation.html#scope">01 · Scope ↗</a>
-<h2><a href="#scope">Start with the line a reader would open</a></h2>
-<p>“When does coverage start?” Page eight says, “Coverage starts on delivery.” I want a short answer, <em>on delivery</em>, with a link that opens that sentence in context. A link to the front of the document leaves most of the search to the reader.</p>
-<p>I’d ask three questions. Which documents can this request search? Must an edit appear immediately? How precisely must we locate the evidence?</p>
-<p>Assume one collection with uniform read access, checked on every request. Replacements can take time. Readers see the last published revision and can open the cited passage on the original page.</p>
-<p>That gives us three operations. Upload a document, ask a standalone question and inspect the evidence. Conversation history and web search can wait. Ask for the actual delivery date and, if this is all we have, the right response is “insufficient evidence.”</p>
+<h2><a href="#scope">What should a citation open?</a></h2>
+<p>“When does the timer start in live mode?” The answer <em>at launch</em> cites the exact sentence on page 8 of revision 1. Ask for the time of day and that sentence gives no answer. Without another source, abstain.</p>
+<p>Assume collection-wide permissions, checked on each read. Edits can wait. Pin every answer to the revision it used.</p>
+
 </section>
 
 <section id="budget">
 <a class="act-link" href="presentation.html#budget">02 · Sizing ↗</a>
-<h2><a href="#budget">Separate collection size from request rate</a></h2>
-<p>I’ll use round assumptions to choose a starting design. A million documents at ten pages each give ten million pages. At two passages per page, we have twenty million passages to search. I’d extract and index them once per revision.</p>
-<p>Suppose 95% of questions need a complete response within four seconds. That’s an end-to-end target, including any wait for a model. A long scan has no place on that clock. We can accept an upload now and expose its progress separately.</p>
-<p>At a steady ten questions per second, assume one model call per question and a mean service time of two seconds. That’s twenty calls in service on average. Twenty slots would leave no spare capacity for variation. I’d load-test with headroom before promising the tail latency.</p>
+<h2><a href="#budget">Size the index and the answering pool</a></h2>
+<p>All numbers here are illustrative assumptions, targets or calculations. We have no production measurements. Suppose we have 1M documents averaging 10 pages each. At 2 passages per page, that gives <strong>20M indexed passages</strong> for the active revisions. Staging and retained history need extra space.</p>
+<p>I’d extract and index once per revision. Otherwise a single long scan could spend our entire response budget. Let’s target a complete response within <strong>4 seconds at p95</strong>, including search, waiting for a model slot, generation and citation checks.</p>
+<p>Assume 10 questions/s, one call each and 2 seconds of mean service per call. That’s 10 calls/s × 2 s = <strong>20 active calls</strong> on average. I’d try 32 concurrent slots to leave room for variation. We still need a load test to learn the tail latency.</p>
 </section>
 
 <section id="contract">
 <a class="act-link" href="presentation.html#contract">03 · API ↗</a>
-<h2><a href="#contract">Make “accepted” a promise we can keep</a></h2>
-<p><code>POST /documents</code> carries a collection, a document ID, the bytes and an idempotency key. I’d store immutable bytes first, then commit a revision and queued job together. Only then does the caller get <code>202</code> with both IDs. A retry with the same key and content gets that receipt back. Reusing the key for different bytes is a conflict.</p>
-<p><code>GET /jobs/{id}</code> exposes queued, processing, ready or failed. Ready means a complete revision has been published. A superseded job ends without publishing and reports why. A failed replacement leaves the prior revision available.</p>
-<figure>
-<div><b>Ask</b><span><code>POST /questions</code> with collection ID and question</span></div>
-<div><b>Answer</b><span>“On delivery” → policy, revision 1, page 8, highlighted span</span></div>
-<div><b>Abstain</b><span>Insufficient evidence in the published collection</span></div>
-<figcaption>A timeout is a service error. Reporting it as an abstention would hide a failure.</figcaption>
+<h2><a href="#contract">Give the caller a receipt before a result</a></h2>
+<p>For <code>POST /documents</code>, store the file first. Reserve room and commit the job and revision together before returning <code>202</code>. The same upload and retry key recover the receipt.</p>
+<p>Cap unfinished scan work at <strong>600 pages</strong>, including work in service. Defer uploads that would exceed the cap.</p>
+<figure id="state">
+<svg viewBox="0 0 360 259" role="img" aria-label="The original file and queue feed replaceable workers. Jobs and revisions commit together. The retriever reads the index with the active revision filter.">
+  <text x="84" y="16" class="green">Survives worker loss</text>
+  <text x="274" y="16">Processing and search</text>
+  <path class="boundary" d="M180 3V253"/>
+  <rect x="4" y="31" width="160" height="54" rx="6"/>
+  <text x="84" y="53">File store</text><text class="note" x="84" y="72">1M docs × 10 pages</text>
+  <rect x="4" y="111" width="160" height="54" rx="6"/>
+  <text x="84" y="133">Durable job queue</text><text class="note" x="84" y="152">600 open pages max</text>
+  <rect x="4" y="201" width="160" height="54" rx="6"/>
+  <text x="84" y="223">Revision records</text><text class="note" x="84" y="242">Active ID + page spans</text>
+  <path d="M84 165V174 M84 192V201"/><text x="84" y="188" class="green">One commit</text>
+  <rect x="196" y="31" width="160" height="54" rx="6" class="plain"/>
+  <text x="276" y="53">Leased workers</text><text class="note" x="276" y="72">Read, extract, write</text>
+  <rect x="196" y="111" width="160" height="54" rx="6"/>
+  <text x="276" y="133">Passage index</text><text class="note" x="276" y="152">2 per page → 20M</text>
+  <rect x="196" y="201" width="160" height="54" rx="6" class="read"/>
+  <text x="276" y="223">Retriever</text><text class="note" x="276" y="242">Published IDs only</text>
+  <path d="M165 56H192l-6-4m6 4-6 4 M165 138H187V75H192l-5-4m5 4-5 4 M276 86V107l-4-6m4 6 4-6 M276 166V197l-4-6m4 6 4-6 M165 228H192l-6-4m6 4-6 4"/>
+</svg>
+<figcaption><b>01 · What a receipt protects.</b> The job points to the original. A new worker can reclaim it. Indexed passages stay hidden until publication. <a href="presentation.html#paths">Trace the write ↗</a></figcaption>
 </figure>
-<p>Each claim carries its own source coordinates. Opening a citation checks access again and resolves that exact revision. The page number alone could land on different words tomorrow.</p>
+<p><code>GET /jobs/{id}</code> reports ready only after publication. Failed edits leave the last good revision live.</p>
+<p><code>POST /questions</code> returns a document, revision, page and span per claim. Count timeouts as service errors and missing evidence as grounds to abstain.</p>
 </section>
 
 <section id="paths">
-<a class="act-link" href="presentation.html#paths">04 · Baseline ↗</a>
-<h2><a href="#paths">Draw one index between two paths</a></h2>
-<p>I’d start with a durable job table as the queue. Workers lease rows, read the stored files, extract text and split it into passages. Each passage keeps a link to its page and the span it came from. For a scan, keep the region on the image so a reader can check the transcription.</p>
-<figure>
-<div><b>Ingest</b><span>API → store file and queue job → workers → index</span></div>
-<div><b>Serve</b><span>API → retriever reads index → model → API checks citations</span></div>
-<div><b>Verify</b><span>Claim → authorized lookup → original page and span</span></div>
-<figcaption>These are responsibilities. The retriever can start as a function in the API.</figcaption>
+<a class="act-link" href="presentation.html#paths">04 · Paths ↗</a>
+<h2><a href="#paths">Spend a second call only on evidence</a></h2>
+<p>Workers lease jobs and fetch originals. Optical character recognition (OCR) reads scans. An extraction model identifies sections and spans. Store page coordinates and index the passages. Budget extraction in tokens per minute and answering in tokens per question.</p>
+<p>After checking access, rank published passages by keyword. Pass short IDs and section headings with the text. Direct support needs one draft. With no support, skip generation.</p>
+<p>If two sections disagree, one extra call can check which heading applies. Abstain if the conflict remains unresolved.</p>
+<figure id="tokens">
+<svg viewBox="0 0 360 236" role="img" aria-label="Direct evidence uses one draft. Conflicting sections may add one comparison. Both routes use the same 32 slots and the same 2,000-token question counter.">
+  <text x="180" y="15">Retrieved evidence</text>
+  <path class="blue" d="M180 22V30H85V44l-4-6m4 6 4-6 M180 30H275V44l-4-6m4 6 4-6"/>
+  <text x="85" y="60">Direct support</text><text x="85" y="79" class="note">Draft once</text>
+  <text x="275" y="60">Sections disagree</text><text x="275" y="79" class="note">At most one extra call</text>
+  <path class="blue" d="M85 88V102H275V88 M180 102V114l-4-6m4 6 4-6"/>
+  <circle cx="180" cy="102" r="3" fill="#254baa"/>
+  <rect x="25" y="118" width="310" height="47" rx="6" class="read"/>
+  <text x="180" y="137">Shared model pool · 32 slots</text>
+  <text x="180" y="155" class="note">One counter · 2,000 tokens per question</text>
+  <g data-meter="tokens">
+    <rect x="25" y="178" width="186" height="13" style="fill:#254baa;stroke:none"/>
+    <rect x="211" y="178" width="93" height="13" style="fill:#007568;stroke:none"/>
+    <rect x="304" y="178" width="31" height="13" style="fill:#c9d5df;stroke:none"/>
+  </g>
+  <text x="180" y="211">1,200 + 600 = 1,800 used</text>
+  <text x="180" y="231" class="note">200 left · no third call</text>
+</svg>
+<figcaption><b>02 · One question, one running total.</b> Example token charges include input and output on every call. A second pass also consumes another slot for its duration. <a href="presentation.html#paths/3">Follow the split ↗</a></figcaption>
 </figure>
-<p>After checking collection access, I’d start with lexical search over published passages. It’s easy to inspect which terms matched. A question about “cover” might miss a passage about “protection.” I’d compare semantic retrieval if those misses recur on held-out questions.</p>
-<p>Give the model a short list of passages, each with an ID. Require it to cite supplied IDs or abstain. Reject unknown IDs and fetch quotes from the stored source. This catches invented references. A real passage can still be used to support the wrong conclusion.</p>
+<p>Charge input and output against the same <strong>2,000 tokens per question</strong>. A 1,200-token draft leaves 800. Reserve the next prompt and maximum output before calling again. A 600-token comparison leaves 200. Allow it only if there’s also time to finish citation checks. Two sequential calls at the assumed two-second mean would already use four seconds before search or verification.</p>
 </section>
 
 <section id="replace">
 <a class="act-link" href="presentation.html#replace">05 · Failure ↗</a>
-<h2><a href="#replace">Replace the page while a question is running</a></h2>
-<p>Now the policy changes from delivery to payment. The edit sits behind a bulk import. The system can return a perfectly cited answer that is already out of date. Show the active revision and pending update so that delay is visible.</p>
-<p>If small edits regularly wait behind big jobs, give the table two lanes. Reserve a worker for small updates. When that lane is empty it can borrow a short bulk task, which bounds how long a new edit waits for that worker to return. Bulk jobs give up some throughput.</p>
-<p>Suppose a worker writes the corrected passage and dies before acknowledging it. Its lease expires. The next worker reads the same immutable input and uses the same extraction settings and span IDs. An upsert keyed by document, revision and span replaces the partial write. Acknowledge only after durable completion.</p>
-<figure>
-<div><b>Before</b><span>Question A pins revision 1 → “on delivery”</span></div>
-<div><b>Publish</b><span>Revision 2 is complete and still requested → switch active revision from 1 to 2</span></div>
-<div><b>After</b><span>Question B pins revision 2 → “on payment”</span></div>
-<figcaption>Question A can finish last. Its link still opens the sentence about delivery.</figcaption>
+<h2><a href="#replace">Find the limit before adding workers</a></h2>
+<p>A correction arrives behind a bulk import. How long until we have to defer new uploads?</p>
+<figure id="capacity-plan">
+<svg viewBox="0 0 360 203" role="img" aria-label="Synthetic capacities in scanned pages per minute. OCR 80, extraction model 40, database 90. The limiting rate is 40. At 60 arrivals per minute the backlog grows by 20 per minute.">
+  <text x="180" y="16">Synthetic capacity · scanned pages/min</text>
+  <text x="5" y="53" class="start">OCR</text>
+  <text x="5" y="86" class="start">Model</text>
+  <text x="5" y="119" class="start">DB</text>
+  <g class="rates">
+    <rect data-stage="OCR" x="66" y="40" width="224" height="15" rx="3"/>
+    <rect data-stage="Model" x="66" y="73" width="112" height="15" rx="3"/>
+    <rect data-stage="DB" x="66" y="106" width="252" height="15" rx="3"/>
+  </g>
+  <text x="307" y="53">80</text><text x="195" y="86">40</text><text x="335" y="119">90</text>
+  <path class="limit" data-limit="40" d="M178 29V132"/>
+  <text class="warning" x="180" y="149">Model limit · 40 pages/min</text>
+  <text x="180" y="176">60 in − 40 out = +20 pages/min</text>
+  <text class="note" x="180" y="197">600 pages ÷ 20 pages/min = 30 min</text>
+</svg>
+<figcaption><b>03 · The same page at every stage.</b> Each bar shows a service ceiling under continuous load. A completed page still waits for the rest of its revision before publication. <a href="presentation.html#replace">Fill the queue ↗</a></figcaption>
 </figure>
-<p>Stage the new passages out of view until all expected spans are searchable. In one transaction, check the newest requested revision and switch the active pointer. A late retry cannot roll it back. Filter retrieval to the published versions visible at the start of the read and carry those IDs through generation. Keep cited revisions for the promised lifetime of a citation.</p>
+<p>Assume every scanned page visits all three stages once. Four OCR slots at 20 pages/min each give 80. At 1,000 tokens per page, a separate 40,000 tokens/min extraction allowance gives 40. The database can persist all spans for 90 pages/min. Assume indexing keeps up. Even doubling OCR leaves us at <strong>40 pages/min</strong>.</p>
+<p>With a steady 60 pages/min offered and the pipeline saturated, unfinished work grows by 20 pages/min. Ignoring startup and retries, the 600-page cap fills from empty in 30 minutes. After that, defer excess work. A job’s completion percentage tells us how far it got. It tells us little about how fast the queue drains.</p>
+<p>Give edits a separate lane, reserving admission space and extraction tokens. Let bulk work borrow idle processing capacity in short batches. Edits move sooner at the cost of bulk throughput. If backlog keeps growing at the token ceiling while OCR and writes have headroom, test more extraction capacity. At the assumed 60 pages/min, we need 60,000 tokens/min just to keep pace and more to drain the backlog.</p>
+<p>Kill the worker after a write. When its lease expires, reuse the persisted extraction or resume with the same settings and stable span IDs. Upsert by document, revision and span. Count each completed page once and acknowledge after durable writes.</p>
+<p>Once all spans are searchable, check that the revision is still the newest request and switch the active ID atomically. Keep prior spans available for existing citations.</p>
 </section>
 
 <section id="decide">
 <a class="act-link" href="presentation.html#decide">06 · Decision ↗</a>
-<h2><a href="#decide">Test the answer before buying capacity</a></h2>
-<p>Hold out entire collections. Have an independent reviewer mark answerability from the original pages, then judge each claim against its cited span without knowing which design produced it. Track the fraction of claims supported. The reviewer can reject a change that introduces a material unsupported claim even if it runs faster.</p>
-<p>Remove the only sentence about coverage and ask again. Among unanswerable questions, how often did we answer anyway? Among answerable questions, how often did we abstain? A system that always refuses looks excellent on the first measure alone.</p>
-<p>Replay the same question mix under load. Measure p95 time to a complete response at the API, split by answer and abstention as well as overall. Report errors and timeouts alongside it. Trace individual slow requests through retrieval, queue wait and generation. Adding stage percentiles would mix different requests.</p>
-<p>Here’s my next decision. Suppose we start with 32 concurrent model slots. At a sustained 12 calls per second and a two-second mean, we’d occupy 24 slots on average, or 75%. I’d use that as a review point. If model wait is growing and the four-second target is at risk, add inference capacity. If index reads are queuing instead, test a read replica with the same publication checks. If neither is waiting, keep the simpler design.</p>
+<h2><a href="#decide">Test the extra call against its cost</a></h2>
+<p><strong>Pair the runs.</strong> Freeze a held-out set of cases. Replay each question against the same revision and retrieved passages. A drafts once. B can spend one extra call on conflicting evidence. Break results down by clean text, noisy scans, conflicting passages and unanswerable questions.</p>
+<p><strong>Check the citations.</strong> Automatically resolve every pointer against the supplied document, revision, page and span. Require an exact quote match. A reviewer who cannot see the variant checks whether the passage supports the claim. Compare supported claims per total claims and count which conflicts B fixes or introduces.</p>
+<p><strong>Test both errors.</strong> Remove the only supporting line, then restore it. Track the unsupported-answer rate (answers with any unsupported claim divided by all answers) and the false abstention rate (refusals on answerable questions divided by all answerable questions). Report errors separately.</p>
+<p><strong>Replay the same arrivals.</strong> At 10 questions/s per run, compare end-to-end p95 and tokens per answered question. Divide all input and output tokens by the number of answers. Include tokens spent on refusals and retries. Keep B only if it improves citation support without increasing either error rate, stays within 2,000 tokens per question and meets the 4-second p95 target. Otherwise keep A.</p>
+<p><strong>Size from the mean, scale from traces.</strong> Assume one call per question and a second on 20%. That gives <strong>12 calls/s</strong>. At a two-second mean, expect 24 of 32 slots busy on average, or 75%. Measure the tail separately. If p95 exceeds 4 seconds and most late requests would finish within 4 seconds without slot wait, test more slots on the same replay. If generation dominates, narrow the second-pass rule. Hold capacity when p95 meets target and the queue is stable.</p>
 </section>
 </article>
 <footer><a href="presentation.html">Whiteboard</a><a href="history.html">Provenance &amp; archive</a></footer>

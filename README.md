@@ -8,16 +8,18 @@ Design a system that answers questions over large document collections, with cit
 
 | Act | Steps | Question |
 | --- | ---: | --- |
-| [Scope](presentation.html#scope) | 3 | What should the reader be able to verify? |
-| [Sizing](presentation.html#budget) | 3 | How much work fits in one question? |
-| [API](presentation.html#contract) | 3 | When can a caller rely on an upload? |
-| [Baseline](presentation.html#paths) | 3 | Where do ingestion and serving meet? |
-| [Failure](presentation.html#replace) | 4 | Can a correction survive a retry and an in-flight read? |
-| [Decision](presentation.html#decide) | 4 | What evidence would justify more capacity? |
+| [Scope](presentation.html#scope) | 3 | What should a citation open? |
+| [Sizing](presentation.html#budget) | 3 | How much can we do while the reader waits? |
+| [API](presentation.html#contract) | 3 | When can we say an upload is safe? |
+| [Paths](presentation.html#paths) | 3 | Which questions deserve a second call? |
+| [Failure](presentation.html#replace) | 4 | Why is a one-line correction still waiting? |
+| [Decision](presentation.html#decide) | 4 | What would make us change the design? |
 
 Open either HTML entry directly or serve the directory as static files. No build or external resources are required. The two entry files are identical. The article includes static diagrams and works without JavaScript.
 
 Use ← and →, Page Up and Page Down, the controls or a horizontal swipe on the diagram. Keys 1–6 jump to an act. R replays a step and Shift+R restarts the act. Home and End jump to the first and last steps. The first step uses the act ID. Later steps add a one-based number, as in [the publication switch](presentation.html#replace/4). Article sections use those same six IDs.
+
+For the cumulative board, export `#drawing` at the desired cue. Its direct children are `g[data-cue]` in global order from 1 through 20. The [full drawing](presentation.html#decide/4) uses the same 1260 × 536 viewBox. The article’s three static diagrams are in `#state`, `#tokens` and `#capacity-plan`.
 
 ## Archive
 
@@ -29,6 +31,8 @@ Use an installed Chromium build and Node-resolvable Playwright Core. Set `CHROME
 
 ```sh
 node scripts/test_interview.cjs
+node scripts/test_cumulative.cjs
+node scripts/test_inspiration.cjs
 node scripts/test_presentation.cjs
 node scripts/test_retrospective.cjs
 node scripts/test_evaluation.cjs

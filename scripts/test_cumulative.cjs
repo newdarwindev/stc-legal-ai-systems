@@ -5,12 +5,12 @@ const {pathToFileURL} = require("node:url");
 const path = require("node:path");
 
 const additions = {
-  scope: ["Coverage starts on delivery.", "One authorized collection", "Insufficient evidence"],
+  scope: ["Timer starts at launch.", "One authorized collection", "Insufficient evidence"],
   budget: ["20 M indexed passages", "API p95 ≤ 4 s", "10 questions/s × 2 s mean"],
-  contract: ["202 · job + rev IDs", "GET /jobs/{id}", "Doc · revision · page · span"],
-  paths: ["Workers", "Retriever", "Quote from store"],
-  replace: ["Bulk import → edit waits", "Reserved edit worker", "Retry · doc + rev + span", "v2 · Payment"],
-  decide: ["Supported claims / all claims", "Count false refusals", "Separate wait, search, generation", "24 of 32 slots · 75%"]
+  contract: ["202 · job + rev IDs", "GET /jobs/{id}", "Doc · rev · page · span"],
+  paths: ["Workers", "Retriever", "Quote source"],
+  replace: ["Bulk import → edit waits", "Reserve edits", "Retry · doc + rev + span", "v2 live · First click"],
+  decide: ["Supported claims", "Count false refusals", "Search → wait → model", "24 of 32 slots · 75%"]
 };
 const steps = Object.entries(additions).flatMap(([id,names])=>names.map((text,i)=>({
   fragment:"#"+id+(i?"/"+(i+1):""), text
