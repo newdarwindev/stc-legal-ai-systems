@@ -67,7 +67,7 @@
     function show(next, autoplay = false) {
       if (next !== step) figure.classList.add("moving");
       step = next;
-      link.href = "presentation.html#" + talkFrames[figure.dataset.example][step - 1];
+      link.href = "archive-talk.html#" + talkFrames[figure.dataset.example][step - 1];
       figure.dataset.step = step;
       for (const layer of layers) {
         layer.classList.toggle("on", layer.dataset.at.split(" ").includes(String(step)));

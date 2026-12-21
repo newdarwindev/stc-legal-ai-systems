@@ -1,6 +1,6 @@
 # Annotating the presentation
 
-1. Open the [document whiteboard](../index.html) or the [previous presentation](../legacy.html). Go to the relevant act or slide, or navigate through the transition you want to discuss.
+1. Open the [document whiteboard](../archive-board.html) or the [previous presentation](../legacy.html). Go to the relevant act or slide, or navigate through the transition you want to discuss.
 2. Open **Feedback**, select the act, slide or last transition, and write a public note. Leave out names, case information, and other private material.
 3. Review the JSON, download a copy if useful, and select **Open GitHub editor to paste JSON**. GitHub requires sign-in and may ask you to fork this repository. Create a pull request, not a direct edit to the published branch. The link supplies only the filename. Paste the preview or the contents of the downloaded JSON into the editor.
 

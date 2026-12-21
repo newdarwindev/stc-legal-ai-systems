@@ -81,7 +81,7 @@ for (const [i, act] of acts.entries()) {
   for (const [j, beat] of act.beats.entries()) {
     const route = act.id+"-"+(j+1);
     const article = add(section, "article", "");
-    add(article, "a", "Board "+(i+1)+"."+(j+1)+" ↗", "index.html#"+route);
+    add(article, "a", "Board "+(i+1)+"."+(j+1)+" ↗", "archive-board.html#"+route);
     add(article, "h3", beat.title);
     for (const paragraph of notes[route].slice(1)) annotate(article, ...paragraph);
     const detail = production[route];

@@ -4,12 +4,13 @@ const fs = require("node:fs");
 const {pathToFileURL} = require("node:url");
 const {chromium} = require("playwright-core");
 
-const article = pathToFileURL(__dirname + "/../retrospective.html").href;
+const article = pathToFileURL(__dirname + "/../archive-article.html").href;
 const widths = [320, 390, 768, 1366];
 const talkLinks = new Set();
 
 // Pin the revised prose separately from the figure markup.
 const prose = fs.readFileSync(new URL(article), "utf8")
+  .replaceAll("archive-talk.html","presentation.html").replaceAll("archive-board.html","index.html")
   .replace(/    <figure class="example"[^]*?    <\/figure>\n\n/g, "");
 assert.equal(require("node:crypto").createHash("sha256").update(prose).digest("hex"),
   "a27bc42d440b85a4c70dc2f8f60d79f2e887c5dddfb0d68f9693eb333dd6bc85", "approved article with interview rubric HTML");
@@ -112,7 +113,7 @@ async function checkMotion(page) {
           assert.ok(view.text.join(" ").includes(frames[index]), message + " " + view.text);
           assert.equal(await figure.getAttribute("data-step"), String(index + 1), message);
           const href = await figure.locator("a.talk-frame").getAttribute("href");
-          assert.match(href,/^presentation\.html#[a-z]+(\/\d+)?$/);
+          assert.match(href,/^archive-talk\.html#[a-z]+(\/\d+)?$/);
           talkLinks.add(href);
           assert.ok((await figure.getByRole("status").textContent()).startsWith("Step " + (index + 1)));
           assert.equal(await previous.isDisabled(), index === 0);
@@ -180,7 +181,7 @@ async function checkMotion(page) {
     page.on("pageerror", error => errors.push(error.message));
     page.on("request", req => { if (/^https?:/.test(req.url())) errors.push(req.url()); });
     page.on("requestfailed", req => errors.push(req.url()));
-    for (const entry of ["index.html#doc-intake-1", "companion.html"]) {
+    for (const entry of ["archive-board.html#doc-intake-1", "companion.html"]) {
       const url = new URL(entry, article).href;
       await page.goto(url);
       const link = page.getByRole("link", {name: "Read the retrospective", exact: true});
@@ -277,7 +278,7 @@ async function checkMotion(page) {
     await burst.getByRole("button",{name:"Next"}).click();
     await burst.getByRole("button",{name:"Next"}).click();
     await burst.locator("svg").click();
-    await page.waitForURL(new URL("presentation.html#chatops",article).href);
+    await page.waitForURL(new URL("archive-talk.html#chatops",article).href);
     assert.match(await page.locator("#detail").innerText(),/Clearing 200 takes 10 minutes/);
     assert.deepEqual(errors, []);
     console.log("PASS retrospective ·", words, "body words · keyboard entry and return, offline without JS,",
