@@ -190,3 +190,11 @@ a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px }
 @media print and (max-width: 32rem) {
   .example { grid-template-columns: 100% }
 }
+
+/* Keep the interview rubric part of the essay, not a separate dashboard. */
+.eval-rubric { border-inline-start: 2px solid #8db3a6; padding-inline-start: clamp(.75rem, 3vw, 1.4rem); margin-block: 1.8em; }
+.eval-rubric h3 { font: bold 1.3rem/1.25 Georgia, serif; margin-block: 0 .5rem; }
+.eval-rubric dl { margin-block: .9rem; }
+.eval-rubric dt { font-weight: 700; margin-block-start: .65rem; }
+.eval-rubric dd { margin-inline-start: 0; }
+@media print { .eval-rubric { border-color: #777; } .eval-rubric dt { break-after: avoid; } }

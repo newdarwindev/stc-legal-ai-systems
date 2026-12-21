@@ -337,6 +337,24 @@
       </figcaption>
     </figure>
 
+    <section id="eval-rubric" class="eval-rubric" aria-labelledby="eval-rubric-title">
+      <h3 id="eval-rubric-title">The rubric I’d put on the whiteboard</h3>
+      <p>Start with a fixed task: produce a reviewable draft from a specific case revision. Split by whole case, never by page. Keep a development set for tuning, a sealed test set for release decisions, and a small regression suite for known failures. Cover clean and noisy scans, long cases, conflicting sources, and cases where the right answer is to abstain. A reviewer marks the required facts and supporting passages, flags ambiguous items, and records what counts as a material error before seeing either model’s answer.</p>
+      <p>I’d score each case on three independent dimensions. A legal reviewer can apply the same labels to the current system and the candidate without knowing which is which:</p>
+      <dl>
+        <dt>Grounding and citation, 0–2</dt>
+        <dd><strong>2:</strong> every material claim is supported by its cited passage. <strong>1:</strong> the claims are supported, but a locator needs repair. <strong>0:</strong> a material claim is unsupported or contradicts its source. A zero is a release veto, not a point to average away.</dd>
+        <dt>Coverage and abstention, 0–2</dt>
+        <dd><strong>2:</strong> includes the required facts and flags unresolved ones. <strong>1:</strong> misses a nonmaterial fact. <strong>0:</strong> misses a material fact or answers when the evidence is insufficient. Track unnecessary abstention on answerable cases separately.</dd>
+        <dt>Review burden, 0–2</dt>
+        <dd><strong>2:</strong> ready after normal review. <strong>1:</strong> needs a local edit or citation repair. <strong>0:</strong> requires substantial rereading or rewriting. Log actual review minutes independently of the score.</dd>
+      </dl>
+      <p>Run deterministic checks first: schema, required fields, valid source IDs and case-revision membership. Then use blind, shuffled pairwise human review to see which case output is more usable, with ties allowed. Double-score a sample and adjudicate material disagreements. A rubric-guided model grader can triage volume, but only after checking its agreement with human labels on a held-out sample. It does not override a human safety veto.</p>
+      <p><strong>Measure each stage as well as the end result.</strong> Report evidence recall@k as the fraction of required passages present in the top k. Measure how much of that evidence survives into the prompt. Then report the share of cases with an unsupported material claim, the rate of false abstention on answerable cases, median review minutes, p95 time to a reviewable draft and cost per completed case including retries. Compare paired results on the same cases, show counts by slice, and keep a slow or hard slice visible.</p>
+      <p><strong>Worked example, synthetic:</strong> both versions find the right source in the top five, but only the baseline keeps it in the prompt. The candidate still writes the claim. It scores zero for grounding, even though retrieval recall for that case is 1/1. Across a hypothetical 40-case comparison, suppose median review time falls from 12 to 8 minutes but this is one new critical error. I’d block the candidate and fix context packing. Zero observed errors on a rerun would not establish zero production risk; I’d still stage a shadow check and inspect the same slices.</p>
+    </section>
+
+
     <h2>Make the release earn its way into production</h2>
 
     <p>I’d start the rollout in shadow mode, with the candidate producing no client-facing exports, and pair each result with the current version. A reviewer would see the evidence and the remaining disagreements, not just a pass percentage. If the candidate failed the gate, keep the deployed version and replay the failing inputs from the same source revision. If it passed, start small and watch both queue behavior and review effort. The same rules should apply to changing a model, a prompt, or a worker image.</p>

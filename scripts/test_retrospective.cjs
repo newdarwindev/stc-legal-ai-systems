@@ -12,7 +12,7 @@ const original = fs.readFileSync(new URL(article), "utf8")
   .replace(/    <figure class="example"[^]*?    <\/figure>\n\n/g, "")
   .replace('  <script defer src="retrospective.js"></script>\n', "");
 assert.equal(require("node:crypto").createHash("sha256").update(original).digest("hex"),
-  "556acf94c5e563ceb807fcaeb3a8cb7e494c3c28003fc5da913f9dd6ef976fc1", "approved final article HTML");
+  "2389cc85b1a0cab1268c10d9ade162b79f41ac96a3301fe653bf770431af4850", "approved article with interview rubric HTML");
 
 // Look for evidence in the drawing itself at each step, independently of its caption.
 const sequences = {
@@ -195,6 +195,11 @@ async function checkMotion(page) {
     assert.equal(await page.locator("main article h1").count(), 1);
     const chapters = await page.locator("article h2").count();
     assert.ok(chapters >= 4 && chapters <= 6);
+    const rubric = page.locator("#eval-rubric");
+    assert.equal(await rubric.locator("dt").count(), 3);
+    assert.match(await rubric.innerText(), /release veto/);
+    assert.match(await rubric.innerText(), /40-case comparison/);
+    assert.match(await rubric.innerText(), /pairwise human review/);
     const paragraphs = page.locator("article > p");
     const words = (await paragraphs.allTextContents()).join(" ").trim().split(/\s+/).length;
     assert.ok(words >= 1050 && words <= 1700, words + " body words");
