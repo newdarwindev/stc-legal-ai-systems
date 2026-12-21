@@ -27,6 +27,26 @@ class Collection(unittest.TestCase):
         self.write()
         self.assertEqual(json.loads(collect(self.root))['comments'][0]['anchor'],self.record["anchor"])
 
+    def test_document_namespace(self):
+        catalog = json.loads((self.root/'anchors.json').read_text())
+        doc = catalog['document']
+        self.assertEqual(len(doc['slides']), 4)
+        self.assertTrue(set(catalog['slides']).isdisjoint(doc['slides']))
+        self.assertEqual(set(doc['transitions']), {
+            a + '--' + b for a in doc['slides'] for b in doc['slides'] if a != b
+        })
+        for kind in ('slide', 'transition'):
+            for target in doc[kind+'s']:
+                self.record['anchor'] = {'type':kind, 'id':target}
+                self.write()
+                row = json.loads(collect(self.root))['comments'][0]
+                self.assertEqual(row['anchor'], self.record['anchor'])
+        for invalid in ('s05--doc-draft', 'doc-intake--doc-intake', 'doc-gate--s01'):
+            self.record['anchor'] = {'type':'transition', 'id':invalid}
+            self.write()
+            with self.assertRaises(ValueError):
+                collect(self.root)
+
     def test_out_of_catalog(self):
         self.record['anchor']={"type":"transition","id":"s02--s02"}
         self.write()

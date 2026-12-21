@@ -1,4 +1,6 @@
-# Reading the architecture retrospective
+# Reading the previous architecture retrospective
+
+This source map accompanies the [pinned 32-step whiteboard](legacy.html). The [document generation whiteboard](index.html) has its own evidence layer and [offline checks](README.md#offline-checks).
 
 The [review notes](archive/owner-comments.json) explain why the EC2 boxes, retrieval decisions and evaluation belong together. The [catalog](archive/timeline.json) describes edits to the talk. Revision order tells us nothing about deployment order. Links below use one-based pages in the reviewed public PDFs.
 
@@ -37,4 +39,4 @@ python3 -B scripts/collect_feedback.py --check
 
 The Node test runs the local scene renderer and app handlers against an in-memory DOM. It checks a named geometric action and an outcome for each of 32 beats, source links, reverse traversal, key and swipe behavior, motion suppression, and all 64 feedback anchors. It tests both normal history writes and fragment fallback, including JSON previews, downloads and filename-only editor links.
 
-With an existing installation of `playwright-core` resolvable by Node, run `node scripts/test_browser.cjs`. Set `CHROME` to the installed Chrome executable when needed. For local headless environments that require a single Chromium process, set `CHROME_SINGLE_PROCESS=1`. The test opens `index.html` offline, reloads all 32 URLs, checks touch controls and native history, and walks all scenes at 320, 390 and 1366 pixels. It checks text bounds, motion cancellation, form handling, download bytes and external requests. It never follows the GitHub link.
+With an existing installation of `playwright-core` resolvable by Node, run `node scripts/test_browser.cjs`. Set `CHROME` to the installed Chrome executable when needed. For local headless environments that require a single Chromium process, set `CHROME_SINGLE_PROCESS=1`. The test opens `legacy.html` offline, reloads all 32 URLs, checks touch controls and native history, and walks all scenes at 320, 390 and 1366 pixels. It checks text bounds, motion cancellation, form handling, download bytes and external requests. It never follows the GitHub link.

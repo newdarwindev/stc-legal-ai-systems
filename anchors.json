@@ -67,5 +67,27 @@
     "s08--s05",
     "s08--s06",
     "s08--s07"
-  ]
+  ],
+  "document": {
+    "slides": [
+      "doc-intake",
+      "doc-retrieval",
+      "doc-draft",
+      "doc-gate"
+    ],
+    "transitions": [
+      "doc-intake--doc-retrieval",
+      "doc-intake--doc-draft",
+      "doc-intake--doc-gate",
+      "doc-retrieval--doc-intake",
+      "doc-retrieval--doc-draft",
+      "doc-retrieval--doc-gate",
+      "doc-draft--doc-intake",
+      "doc-draft--doc-retrieval",
+      "doc-draft--doc-gate",
+      "doc-gate--doc-intake",
+      "doc-gate--doc-retrieval",
+      "doc-gate--doc-draft"
+    ]
+  }
 }

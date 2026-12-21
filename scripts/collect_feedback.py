@@ -18,6 +18,8 @@ def unique(pairs):
 def collect(root):
     anchors = json.loads((root / "anchors.json").read_text(encoding="utf-8"))
     allowed = {"slide": set(anchors["slides"]), "transition": set(anchors["transitions"])}
+    for kind in allowed:
+        allowed[kind].update(anchors.get("document", {}).get(kind + "s", []))
     rows = []
     for path in sorted((root / "feedback/submissions").glob("*.json")):
         if path.is_symlink() or not re.fullmatch("[a-f0-9]{24}", path.stem) or path.stat().st_size > 8000:
