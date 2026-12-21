@@ -55,7 +55,7 @@ const acts = [
   refs:[[4,10],[4,1],[4,7],[12,2],[12,3]],
   beats:[
     beat("Draft a delivery section from 10,000 pages",
-      "The receipt proves 9 boxes arrived. The plan lists 12. Keep the scan available for review while OCR runs.",
+      "The receipt records 9 boxes received. The plan lists 12. Keep the scan available for review while OCR runs.",
       trace("ui/upload|api/EC2|pg/case C7","scan/10k pages|ocr/inline|facts/p42","api ocr",
         "POST /cases/C7  ·  scan D2 → inline OCR","D2 · p7     planned 12|D2 · p42    received 9|Target      § Delivery","10,000 × 1 s = 2 h 46 m 40 s"),
       "What has to finish before I can return?",
@@ -494,8 +494,8 @@ const decisions = [
   {
     route:"doc-intake-1", label:"The scan",
     title:"“Nine boxes were received.”",
-    body:"Start the 2022–23 reconstruction with one delivery section from a 10,000-page scan. Page 7 says twelve were planned. The receipt on page 42 proves nine. Waiting for every page to finish OCR ties the answer to the slowest page. I’d save the original, return a job ID and process pages independently. But a retry can process page 42 twice. Which result can the lawyer cite?",
-    test:"If a whole file reliably fit one request, I’d keep OCR inline."
+    body:"Start the 2022–23 reconstruction with one delivery section from a 10,000-page scan. Page 7 says twelve were planned. The receipt on page 42 records nine received. Waiting for every page to finish OCR ties the answer to the slowest page. I’d save the original, return a job ID and process pages independently. But a retry can process page 42 twice. Which result can the lawyer cite?",
+    test:"If peak-load processing and retries stayed comfortably inside the request deadline, I’d keep OCR inline."
   },
   {
     route:"doc-retrieval-6", label:"The fact",
