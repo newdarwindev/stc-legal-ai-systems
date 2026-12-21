@@ -12,16 +12,16 @@
 <main>
   <article>
     <header>
-      <h1>Operating and evaluating STC Legal AI</h1>
+      <h1 id="workload">Operating and evaluating STC Legal AI</h1>
       <p class="deck">What it took to run long jobs reliably, and how I’d use ChatOps and evaluation to make those operations safer today.</p>
-      <p class="byline">Stefan Novak · STC Legal AI · 2022–23</p>
+      <p class="byline">Stefan Novak · STC Legal AI · 2022–23 · <a href="presentation.html">Open the presentation</a></p>
     </header>
 
     <p>A case could contain more than 10,000 pages. Reading it took time; confirming that the files had arrived should not. As the sole engineer on STC Legal AI, I had to make those two clocks coexist. Lawyers needed to use the work that was ready without guessing what was still pending or whether a returned draft could be trusted.</p>
 
     <p>The project ran in production, and by the end of 2023, 6–15 lawyers used it daily. A small user count hid a large workload: one submission could create hundreds of page jobs and several different outputs. That is the operating problem I’d start with today. How do I know where the work is, what can I safely do when it stops, and how do I tell whether a change made the whole system better?</p>
 
-    <h2>Keep the work visible after the request ends</h2>
+    <h2 id="cloud">Keep the work visible after the request ends</h2>
 
     <p>The application ran on AWS EC2 with Docker Compose. S3 held the originals, Redis and Celery carried background work, and PostgreSQL stored the structured results. Several hours for a hundred-page batch was acceptable to the lawyers; it wasn’t a latency measurement or a reason to keep a web request open. Processing pages independently let work continue behind the interface without making the last page the condition for using everything else.</p>
 
@@ -167,7 +167,7 @@
       </figcaption>
     </figure>
 
-    <h2>Put the operating conversation in one place</h2>
+    <h2 id="chatops">Put the operating conversation in one place</h2>
 
     <p>If I rebuilt it now, I’d put a thin ChatOps layer over the job system. I’m not claiming STC ran a chat integration. The first version would be read-only: one thread per incident, carrying an opaque run ID, the stage that stopped progressing, the oldest job age, and a link to the restricted console. No case names, documents, prompts, or drafts in chat. I’d alert on sustained lack of progress, not on every retry.</p>
 
@@ -208,7 +208,7 @@
 
     <p>That split keeps chat useful without making it the system of record or a remote shell. I would release the read-only view first and rehearse a stopped worker and a failed deployment. Only then would I add any write action, starting with one bounded recovery path and a way to disable it without touching the queue. I’d keep the same run ID in the alert, the job record, and the release evidence so that the next operator can reconstruct the sequence without copying logs into chat.</p>
 
-    <h2>Evaluate the work the lawyer still has to do</h2>
+    <h2 id="evaluation">Evaluate the work the lawyer still has to do</h2>
 
     <p>A healthy queue can produce a bad draft. STC already gave lawyers a place to correct and approve individual facts before generation. That was valuable, but it did not guarantee the writing would honor the approved input. I saw the system assign people the wrong roles and invent facts. That is why I would evaluate the whole workflow rather than give a nicer-sounding paragraph a higher score.</p>
 
@@ -355,7 +355,7 @@
     </section>
 
 
-    <h2>Make the release earn its way into production</h2>
+    <h2 id="rollout">Make the release earn its way into production</h2>
 
     <p>I’d start the rollout in shadow mode, with the candidate producing no client-facing exports, and pair each result with the current version. A reviewer would see the evidence and the remaining disagreements, not just a pass percentage. If the candidate failed the gate, keep the deployed version and replay the failing inputs from the same source revision. If it passed, start small and watch both queue behavior and review effort. The same rules should apply to changing a model, a prompt, or a worker image.</p>
 

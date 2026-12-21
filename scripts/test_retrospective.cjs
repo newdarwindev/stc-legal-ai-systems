@@ -9,6 +9,9 @@ const widths = [320, 390, 768, 1366];
 
 // Keep the source of the published article intact outside the inline additions.
 const original = fs.readFileSync(new URL(article), "utf8")
+  .replace('<h1 id="workload">', '<h1>')
+  .replace(' · <a href="presentation.html">Open the presentation</a>', '')
+  .replace(/<h2 id="(?:cloud|chatops|evaluation|rollout)">/g, "<h2>")
   .replace(/    <figure class="example"[^]*?    <\/figure>\n\n/g, "")
   .replace('  <script defer src="retrospective.js"></script>\n', "");
 assert.equal(require("node:crypto").createHash("sha256").update(original).digest("hex"),

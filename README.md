@@ -1,4 +1,12 @@
-# STC Legal AI · Document generation whiteboard
+# STC Legal AI
+
+## [Operating and evaluating STC Legal AI](presentation.html)
+
+The offline presentation follows the [written retrospective](retrospective.html) through seven scenes. Jump to [cloud architecture](presentation.html#cloud), [recovery and capacity](presentation.html#recovery), [ChatOps](presentation.html#chatops), [lawyer review](presentation.html#review), [evaluation](presentation.html#evaluation), [the synthetic comparison](presentation.html#veto) or [rollout](presentation.html#rollout). Each step links to its source and identifies the status of the evidence.
+
+Use the arrow keys, Page Up and Page Down, buttons or horizontal swipes to step. Press 1–7 to select a scene, R to replay a transition or Shift+R to restart the scene. The Scenes menu also offers restart. Home and End jump to the first and last steps. Every step has a shareable URL, such as [the packing comparison](presentation.html#veto/2). The presentation never advances by itself and respects reduced motion.
+
+## Document generation whiteboard
 
 [Open the interview](https://newdarwindev.github.io/stc-legal-ai-systems/) or open [index.html](index.html) directly from disk. The whiteboard runs offline with no build, sign-in, service or model API. The opening story follows one synthetic delivery section through three decisions over 2022–23. Its sequence is reconstructed. Select The scan, The fact or The draft, then Explore trace to inspect the corresponding technical beat. The four acts contain 27 manually advanced beats.
 
@@ -48,6 +56,7 @@ Published links such as [#s05-3](index.html#s05-3) redirect to the same step on 
 Run from the repository root. The browser suites use an existing Node-resolvable installation of `playwright-core` and Chromium. Set `CHROME` to an installed Chromium executable if needed. Use `CHROME_SINGLE_PROCESS=1` for constrained headless environments.
 
 ```sh
+node scripts/test_presentation.cjs
 node scripts/test_retrospective.cjs
 node scripts/test_companion.cjs
 node scripts/test_production.cjs
