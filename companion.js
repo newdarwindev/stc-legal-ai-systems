@@ -75,5 +75,17 @@ for (const [i, act] of acts.entries()) {
     add(article, "a", "Board "+(i+1)+"."+(j+1)+" ↗", "index.html#"+route);
     add(article, "h3", beat.title);
     for (const paragraph of notes[route].slice(1)) annotate(article, ...paragraph);
+    const detail = production[route];
+    if (detail) {
+      add(article, "h4", "Production · "+detail.title);
+      for (const [key, body] of Object.entries(detail.paragraphs)) {
+        annotate(article, "p-ops-"+route+"-"+key, "Proposed · production", body);
+      }
+      if (detail.refs.length) {
+        const refs = add(article, "div", "Tool references ");
+        refs.className = "sources";
+        for (const ref of detail.refs) add(refs, "a", ...releases[ref]);
+      }
+    }
   }
 }

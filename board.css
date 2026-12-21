@@ -208,3 +208,5 @@ pre{font:13px var(--mono);white-space:pre-wrap}
 #production .label{color:var(--teal)}
 #production p{margin-top:9px;font-size:15px;line-height:1.5}
 #tool-refs:not(:empty){display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:14px}
+
+#production .production-comment{margin-top:12px;font-size:14px}

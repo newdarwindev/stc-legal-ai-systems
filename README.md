@@ -47,6 +47,7 @@ Run from the repository root. The browser suites use an existing Node-resolvable
 
 ```sh
 node scripts/test_companion.cjs
+node scripts/test_production.cjs
 node scripts/test_board.cjs
 node scripts/test_browser.cjs
 node scripts/test_deck.cjs

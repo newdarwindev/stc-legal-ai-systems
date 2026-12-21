@@ -246,7 +246,8 @@ opsPanel.innerHTML=`
   <div class="label">Proposed · synthetic example</div>
   <p data-part="mechanism"></p>
   <p data-part="failure"></p>
-  <div id="tool-refs" aria-label="Tool documentation"></div>`;
+  <div id="tool-refs" aria-label="Tool documentation"></div>
+  <div class="production-comment"><a id="production-comment">Read and comment on these paragraphs ↗</a></div>`;
 $("qa").append(opsPanel);
 $("guide").querySelector("dl").insertAdjacentHTML("beforeend",
   "<dt>O</dt><dd>Expand or collapse production notes in Q&amp;A. The notes follow the current beat.</dd>");
@@ -259,6 +260,7 @@ function renderProduction(hash){
     p.textContent=note.paragraphs[p.dataset.part];
   }
   $("tool-refs").replaceChildren(...note.refs.map(ref=>sourceLink(ref)));
+  $("production-comment").href="companion.html#p-ops-"+id+"-mechanism";
 }
 function render(index,preview=false,play=false){
   const frame=frames[index], {act,i,j}=frame;

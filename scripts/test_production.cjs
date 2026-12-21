@@ -54,6 +54,8 @@ const routes=require("../anchors.json").document.slides.flatMap((id,i)=>
       }
     }
     assert.equal(ids.size,54);
+    const companion = await page.locator("#production-comment").getAttribute("href");
+    assert.equal(companion,"companion.html#p-ops-doc-gate-6-mechanism");
     await key("4");
     await key("x");
     await key("o");

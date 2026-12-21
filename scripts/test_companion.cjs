@@ -30,6 +30,12 @@ const catalog = require("../anchors.json");
     assert.deepEqual(data.mapped, data.beats);
     assert.deepEqual(data.links, data.beats.map(([route])=>route));
     assert.deepEqual(data.ids, catalog.paragraphs);
+    const productionIds = data.ids.filter(id => id.startsWith("p-ops-"));
+    assert.equal(productionIds.length, 54);
+    for (const [route] of data.beats) {
+      assert.ok(productionIds.includes("p-ops-"+route+"-mechanism"));
+      assert.ok(productionIds.includes("p-ops-"+route+"-failure"));
+    }
     assert.equal(new Set(data.ids).size, data.ids.length);
     const item = page.locator("#p-veto-b");
     await item.locator("summary").click();
@@ -52,6 +58,13 @@ const catalog = require("../anchors.json");
       await page.setViewportSize({width,height:800});
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     }
+    const production = page.locator("#p-ops-doc-intake-5-failure");
+    await production.locator("summary").click();
+    await production.locator("textarea").fill("Verify the retry budget");
+    await production.locator("input").check();
+    await production.locator("button").click();
+    assert.equal(JSON.parse(await production.locator("pre").textContent()).anchor.id,
+      "p-ops-doc-intake-5-failure");
     await item.locator("input").uncheck();
     assert.equal(await item.locator(".save").getAttribute("href"),null);
     assert.equal(await item.locator(".editor").getAttribute("href"),null);
