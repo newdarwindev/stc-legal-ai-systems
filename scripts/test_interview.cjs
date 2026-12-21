@@ -32,6 +32,13 @@ function inspect() {
   const issues=[],seen=[];
   if (document.documentElement.scrollWidth>innerWidth || document.documentElement.scrollHeight>innerHeight+1)
     issues.push("overflow "+document.documentElement.scrollHeight);
+  // The cumulative board has many more strokes. Sample each once per state,
+  // then check the same points against every label at the original spacing.
+  const strokes=Array.from(svg.querySelectorAll("path[stroke]:not([stroke=none])"),line=>{
+    const points=[], length=line.getTotalLength();
+    for(let i=0;i<=length;i+=3)points.push(line.getPointAtLength(i));
+    return points;
+  });
   for (const t of svg.querySelectorAll("text")) {
     const b=t.getBBox(), text=t.textContent;
     if (b.x<0 || b.y<0 || b.x+b.width>width || b.y+b.height>height || t.getBoundingClientRect().height<11)
@@ -45,9 +52,8 @@ function inspect() {
       if (b.x<a.x || b.x+b.width>a.x+a.width || b.y<a.y || b.y+b.height>a.y+a.height)
         issues.push("edge "+text);
     }
-    for(const line of svg.querySelectorAll("path[stroke]:not([stroke=none])")){
-      for(let i=0;i<=line.getTotalLength();i+=3){
-        const p=line.getPointAtLength(i);
+    for(const points of strokes){
+      for(const p of points){
         if(p.x>b.x && p.x<b.x+b.width && p.y>b.y && p.y<b.y+b.height) {
           issues.push("line through "+text);break;
         }

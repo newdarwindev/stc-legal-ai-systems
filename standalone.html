@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Document Q&amp;A with citations · System design interview</title>
+<script src="routes.js"></script>
+<link rel="stylesheet" href="interview.css">
+<script defer src="drawing.js"></script>
+<script defer src="interview.js"></script>
+</head>
+<body class="board">
+<header>
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M21 3 5 19l-2 9 9-2L28 10Q32 6 28 3T21 3Z" fill="#c4f2de"/><path d="m5 19 7 7M18 6l7 7M4 25l2 2M17 28h12"/></svg>System design<span> interview</span></div>
+  <div id="sources"><a href="retrospective.html#scope"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg>Read<span> section</span></a></div>
+  <button id="full" aria-label="Full screen" aria-pressed="false" title="Full screen"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button>
+</header>
+<main>
+  <nav id="scenes" aria-label="Jump to an act"></nav>
+  <section aria-live="polite" aria-atomic="true">
+    <div id="topic">Act 01 · Scope</div>
+    <h1>Design a system that answers questions over large document collections, with citations.</h1>
+  </section>
+  <figure>
+    <div id="canvas"><svg id="drawing" role="img" aria-describedby="detail"></svg></div>
+    <figcaption>
+      <h2 id="annotation">What counts as a citation?</h2>
+      <p id="detail">Start with a question and the exact line someone could use to check the answer.</p>
+    </figcaption>
+  </figure>
+  <noscript><p><a href="retrospective.html">Read all six acts with static diagrams →</a></p></noscript>
+  <div id="controls" hidden>
+    <button id="replay" aria-label="Replay step" title="Replay step (R)" aria-keyshortcuts="R"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 6M4 4v6h6"/></svg><span>Replay</span></button>
+    <div id="progress" role="group" aria-label="Steps in act"></div>
+    <span id="counter"></span>
+    <button id="prev" aria-label="Previous step" aria-keyshortcuts="ArrowLeft PageUp"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span>Back</span></button>
+    <button id="next" aria-keyshortcuts="ArrowRight PageDown"><span>Next</span><svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+  </div>
+</main>
+<footer><span>← → &nbsp; Step &nbsp; &nbsp; 1–6 &nbsp; Jump to act &nbsp; &nbsp; R &nbsp; Replay &nbsp; &nbsp; Shift R &nbsp; Restart act</span><a href="history.html">Provenance &amp; archive</a></footer>
+<noscript><style>#canvas,#full,footer span{display:none}</style></noscript>
+</body>
+</html>
