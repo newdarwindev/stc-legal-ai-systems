@@ -4,13 +4,13 @@ const fs = require("node:fs");
 const {createHash} = require("node:crypto");
 const {pathToFileURL} = require("node:url");
 const {chromium} = require("playwright-core");
-const base = pathToFileURL(__dirname + "/../presentation.html").href;
-const article = new URL("retrospective.html",base);
+const base = pathToFileURL(__dirname + "/../archive-talk.html").href;
+const article = new URL("archive-article.html",base);
 const hash = data => createHash("sha256").update(data).digest("hex");
 
 // Pin the revised public source, including the interactive figures.
 const body = fs.readFileSync(article,"utf8");
-assert.equal(hash(body),"43906eea0297890be488bf33eff16c47824f0c8252c1f1915a9322e67c4780cc");
+assert.equal(hash(body.replaceAll("archive-talk.html","presentation.html").replaceAll("archive-board.html","index.html")),"43906eea0297890be488bf33eff16c47824f0c8252c1f1915a9322e67c4780cc");
 assert.equal(hash(fs.readFileSync(__dirname + "/../anchors.json")),
   "9719c6570c2adefe65f12e0b10b56ed90219468cd3a2cb89654c998f2b83b0a2");
 
@@ -213,7 +213,7 @@ function inspect() {
     await still();
     assert.equal(page.url(),base);
     assert.equal(await page.locator("#counter").innerText(),"Step 1/9");
-    await page.goto(new URL("index.html",base).href);
+    await page.goto(new URL("archive-board.html",base).href);
     await page.getByRole("link",{name:"Ingestion talk",exact:true}).click();
     await page.waitForURL(base);
     await key("2");
@@ -223,9 +223,9 @@ function inspect() {
     await page.goBack();
     assert.equal(page.url(),base+"#recovery/10");
     assert.match(await page.locator("#detail").innerText(),/200 pages/);
-    for(const link of ["retrospective.html","index.html"]){
+    for(const link of ["archive-article.html","archive-board.html"]){
       await page.locator('footer a[href="'+link+'"]').click();
-      await page.locator('a[href="presentation.html"]').click();
+      await page.locator('a[href="archive-talk.html"]').click();
       assert.equal(page.url(),base);
     }
     assert.deepEqual(errors,[]);

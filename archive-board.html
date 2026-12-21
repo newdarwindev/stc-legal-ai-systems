@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="stc-feedback-repository" content="newdarwindev/stc-legal-ai-systems">
+<title>STC Legal AI · Document generation whiteboard</title>
+<script>
+  function openLegacy() {
+    if (/^#(?:s0[1-8](?:-[2-4])?|comments)$/.test(location.hash))
+      location.replace("legacy.html" + location.search + location.hash);
+  }
+  openLegacy();
+  addEventListener("hashchange", openLegacy);
+</script>
+<link rel="stylesheet" href="board.css">
+<script defer src="walkthrough.js"></script>
+<script defer src="board.js"></script>
+</head>
+<body>
+<noscript>Enable JavaScript for the board or <a href="archive/index.html">read the public PDFs</a>.</noscript>
+<main id="deck" tabindex="-1">
+  <header>
+    <div>
+      <div class="brand"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M2 6h18l7 7v18H2z" fill="#192e47"/><path d="M6 1h18l7 7v19H6z" stroke="white" fill="#2455d4"/><path d="M23 1v8h8M11 14h14m-14 5h9" fill="none" stroke="white" stroke-width="2"/></svg>STC Legal AI <span>2022–23</span></div>
+      <div class="retrospective"><a href="archive-talk.html">Ingestion talk</a> · <a href="archive-article.html" aria-label="Read the retrospective">Retrospective</a></div>
+    </div>
+    <div id="layers" role="group" aria-label="Presentation layers">
+      <button id="toggle-s" aria-pressed="false" aria-controls="story" aria-keyshortcuts="S"><kbd>S</kbd> Story</button>
+      <button id="toggle-d" aria-pressed="true" aria-controls="visual" aria-keyshortcuts="D"><kbd>D</kbd> Diagram</button>
+      <button id="toggle-q" aria-pressed="true" aria-controls="qa" aria-keyshortcuts="Q"><kbd>Q</kbd> Q&amp;A</button>
+      <button id="toggle-e" aria-pressed="false" aria-controls="evidence" aria-keyshortcuts="E"><kbd>E</kbd> Evidence</button>
+    </div>
+    <div class="tools">
+      <button id="motion" aria-label="Scene motion" aria-pressed="true">Motion</button>
+      <button id="help" aria-keyshortcuts="?" aria-label="Keyboard help" title="Keyboard help">?</button>
+      <button id="more" aria-label="Sources, previous board and feedback" aria-haspopup="dialog">•••</button>
+    </div>
+  </header>
+  <section id="story" hidden aria-label="Development story">
+    <div class="label">A year of development · Synthetic case<button id="solo" aria-keyshortcuts="1">Solo <kbd>1</kbd></button></div>
+    <nav id="pivots" aria-label="Three decisions"></nav>
+    <div id="spoken" aria-live="polite" aria-atomic="true">
+      <h2 id="claim"></h2><p id="reason"></p><p id="alternative"></p>
+    </div>
+    <div class="story-end">Reconstructed sequence · Keys 6 / 7 / 8<button id="drill">Explore trace ↓</button></div>
+  </section>
+  <nav id="acts" aria-label="Acts"></nav>
+  <article id="scene">
+    <div class="eyebrow"><span id="era"></span> <span id="step"></span></div>
+    <h1 id="title" aria-live="polite" aria-atomic="true"></h1>
+    <p id="decision"></p>
+    <div id="workspace">
+      <section id="visual" aria-label="Architecture and drill-downs">
+        <div id="depth" role="group" aria-label="Diagram depth">
+          <button id="cycle" aria-keyshortcuts="F" title="Cycle depth (F)" aria-label="Cycle depth"><kbd>F</kbd> Depth</button>
+          <button aria-keyshortcuts="2">Architecture</button>
+          <button aria-keyshortcuts="3">Contract</button>
+          <button aria-keyshortcuts="4">Failure</button>
+          <button aria-keyshortcuts="5">Tuning</button>
+        </div>
+        <div id="inspect" hidden>
+          <div><b id="detail-title"></b><p id="detail" role="status"></p></div>
+          <button id="experiment"></button>
+        </div>
+        <div id="graph" role="img" aria-labelledby="title" aria-describedby="transcript">
+          <div class="lane control">API &amp; control</div>
+          <div class="lane artifact">Artifact flow</div>
+          <svg id="wires" aria-hidden="true">
+            <defs>
+              <marker id="arrow" viewBox="0 0 8 8" markerWidth="6" markerHeight="6" refX="7" refY="4" orient="auto-start-reverse"><path fill="context-stroke" d="M0 0L8 4 0 8Z"/></marker>
+            </defs>
+          </svg>
+          <div id="cargo"></div><div id="packet"></div>
+        </div>
+        <div class="trace">
+          <div><b id="hop"></b><code id="payload"></code></div>
+          <button id="replay" title="Replay (P)" aria-keyshortcuts="P" aria-label="Replay transition">↻ <span>Replay</span></button>
+        </div>
+      </section>
+      <div id="notes">
+        <section id="receipt">
+          <div class="label"><span id="paper-title"></span><span>Synthetic</span></div>
+          <div id="sample"></div>
+          <strong id="result" role="status"></strong>
+        </section>
+        <section id="qa"><div class="label">Interview question</div><h2 id="question"></h2><p id="answer"></p><details><summary>Design notes</summary><p id="beat-note"></p></details></section>
+        <section id="evidence" hidden><div class="label">Owner-reported · 2022–23</div><p id="reported"></p><div class="label">Reconstruction</div><p id="limits"></p><div id="citations"></div></section>
+        <button id="resume" hidden>Restore diagram and Q&amp;A (0)</button>
+      </div>
+    </div>
+    <footer><div><a id="source" target="_blank" rel="noopener noreferrer"></a> · Proposed wiring &amp; synthetic traces</div>
+      <div><button id="jump">Feedback</button> <a href="companion.html">Written companion</a> · <a href="legacy.html">Previous board</a> <a href="archive/index.html">PDF archive</a></div>
+    </footer>
+  </article>
+  <nav id="transport" aria-label="Walkthrough">
+    <button id="reset" aria-keyshortcuts="R" title="Restart act (R)" aria-label="Restart act">↤</button>
+    <output id="count"></output>
+    <div id="scrub" tabindex="0" role="slider" aria-label="Seek beat" aria-keyshortcuts="T" aria-valuemin="1"><div id="ticks"></div><span id="preview" hidden>Preview</span></div>
+    <button id="prev" aria-label="Previous beat">← <span>Back</span></button>
+    <button id="next" aria-label="Next beat"><span>Next</span> →</button>
+  </nav>
+</main>
+<dialog id="guide" aria-labelledby="guide-title">
+  <form method="dialog"><button autofocus>Close</button></form>
+  <h2 id="guide-title">Keyboard controls</h2>
+  <dl>
+    <dt>6 7 8</dt><dd>Open the scan, fact or draft decision. Explore trace returns to its technical beat.</dd>
+    <dt>S D Q E</dt><dd>Toggle Story, Diagram, Q&amp;A or Evidence independently.</dd>
+    <dt>1 / 0</dt><dd>Story only / restore interview view.</dd>
+    <dt>← →</dt><dd>Step. Page Up, Page Down and swipes work too. Home / End jump to either end.</dd>
+    <dt>F</dt><dd>Cycle diagram depth. 2 Architecture, 3 Contract, 4 Failure, 5 Tuning. Escape returns to architecture.</dd>
+    <dt>X</dt><dd>Run or reverse the failure or tuning experiment.</dd>
+    <dt>R / P</dt><dd>Restart act / replay transition.</dd>
+    <dt>T</dt><dd>Focus timeline. Arrows step, Page keys skip four. Drag to preview, release to commit. Escape cancels or leaves the timeline.</dd>
+    <dt>?</dt><dd>Toggle this guide. Escape closes a dialog.</dd>
+  </dl>
+</dialog>
+<dialog id="support" aria-labelledby="support-title">
+  <form method="dialog"><button autofocus>Close</button></form>
+  <h2 id="support-title">Whiteboard notes</h2>
+  <p><a href="companion.html">Written companion</a> · <a href="legacy.html">Previous 32-step board</a> · <a href="archive/index.html">Reviewed PDFs V4–V12</a></p>
+  <p>Four acts follow one synthetic delivery section from a scan to a reviewed document. All topology, timings, failures and tests are design exercises. Open Evidence for the distinction between reported work and proposals.</p>
+  <details><summary>Diagram transcript</summary><p id="transcript"></p></details>
+  <button id="comment-link">Leave feedback</button>
+</dialog>
+<dialog id="comments" aria-labelledby="comments-title">
+  <form method="dialog"><button>Close</button></form>
+  <div><h2 id="comments-title">Feedback</h2><p class="help">Local preview only. Omit client names, case details and contact information.</p></div>
+  <form id="feedback">
+    <label for="anchor">Comment on</label>
+    <select id="anchor" name="anchor"></select>
+    <label for="note">Your comment</label>
+    <textarea required maxlength="1000" rows="4" id="note" placeholder="What should this diagram make clearer?"></textarea>
+    <label class="consent"><input id="consent" type="checkbox" required> I understand submitted text may be published in a public repository. GitHub may show my username.</label>
+    <div class="submit-row"><button type="submit" id="submit">Preview feedback JSON</button><button type="button" id="download" hidden>Download JSON</button></div>
+    <pre id="feedback-preview" aria-label="JSON preview" tabindex="0" hidden></pre>
+    <a id="github-submit" hidden target="_blank" rel="noopener noreferrer">Open GitHub editor to paste JSON ↗</a>
+    <p id="feedback-status" class="help" role="status" aria-live="polite"></p>
+  </form>
+</dialog>
+</body>
+</html>

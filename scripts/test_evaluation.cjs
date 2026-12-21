@@ -2,8 +2,8 @@
 const assert = require("node:assert/strict");
 const {pathToFileURL} = require("node:url");
 const {chromium} = require("playwright-core");
-const deck = pathToFileURL(__dirname + "/../presentation.html").href;
-const article = new URL("retrospective.html",deck).href;
+const deck = pathToFileURL(__dirname + "/../archive-talk.html").href;
+const article = new URL("archive-article.html",deck).href;
 
 // Prose target, figure, visible drawing and (where relevant) the decision in the caption.
 const frames = {
@@ -29,7 +29,7 @@ const frames = {
     ["eval-cost","audit",/108 min 96 min.*\$12\.00 \$12\.60.*\$1\.00 \$1\.05.*both judge orders/,/60¢ more.*12 lawyer minutes.*fresh sealed test/]
   ],
   rollout: [
-    ["rollout","capacity",/No client exports/,/sealed replay and lawyer sign-off/],
+    ["rollout","capacity",/No client exports/,/After lawyer sign-off, cap shadow and judge work separately.*20 pages\/min.*200-page backlog cannot drain/],
     ["rollout","audit",/Reviewer.*disagreements/,/sampled agreement/],
     ["rollout","capacity",/Keep current/,/critical claim stops the trial/],
     ["rollout","capacity",/Start small/,/cost per completed case/]
@@ -88,7 +88,7 @@ function inspectDrawing(svg) {
           assert.deepEqual(state.issues,[],context);
           assert.match(state.text,labels,context);
           if(caption)assert.match(await page.locator("#detail").innerText(),caption,context);
-          const synthetic=scene==="veto"||(scene==="evaluation"&&i>=7);
+          const synthetic=(scene==="rollout"&&i===0)||scene==="veto"||(scene==="evaluation"&&i>=7);
           assert.match(await page.locator("#topic span").innerText(),synthetic?/Synthetic/:/Proposed/,context);
           const urls=await page.locator("#sources a").evaluateAll(nodes=>nodes.map(a=>a.href));
           assert.deepEqual(urls,[article+"#"+prose,article+"#"+figure+"-title"],context);

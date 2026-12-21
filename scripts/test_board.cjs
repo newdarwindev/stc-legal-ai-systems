@@ -3,7 +3,7 @@ const {chromium}=require("playwright-core");
 const {pathToFileURL}=require("node:url");
 const assert=require("node:assert/strict");
 const anchors=require("../anchors.json");
-const base=pathToFileURL(__dirname+"/../index.html").href;
+const base=pathToFileURL(__dirname+"/../archive-board.html").href;
 const legacy=new URL("legacy.html",base).href;
 const routes=anchors.document.slides.flatMap((id,i)=>
   Array.from({length:[6,6,9,6][i]},(_,j)=>"#"+id+"-"+(j+1)));

@@ -614,7 +614,7 @@ function render(i,j,motion=false) {
   $("#annotation").textContent=title;
   $("#detail").textContent=detail;
   $("#sources").innerHTML=(sources||scene.sources).map(key=>
-    `<a href="retrospective.html#${key}">${citations[key]}</a>`).join("");
+    `<a href="archive-article.html#${key}">${citations[key]}</a>`).join("");
   const progress=$("#progress");
   if(changed){
     progress.replaceChildren();

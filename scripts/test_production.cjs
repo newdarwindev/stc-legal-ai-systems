@@ -15,7 +15,7 @@ const routes=require("../anchors.json").document.slides.flatMap((id,i)=>
     const errors=[];
     page.on("pageerror",e=>errors.push(e.message));
     page.on("request",r=>{if(/^https?:/.test(r.url()))errors.push(r.url())});
-    await page.goto(pathToFileURL(__dirname+"/../index.html").href);
+    await page.goto(pathToFileURL(__dirname+"/../archive-board.html").href);
     const notes=await page.evaluate(()=>production);
     assert.deepEqual(Object.keys(notes),routes);
     const summary=page.locator("#production summary");

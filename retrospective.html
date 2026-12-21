@@ -1,553 +1,93 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="author" content="Stefan Novak">
-  <title>STC Legal AI · Ingestion under load</title>
-  <link rel="stylesheet" href="retrospective.css">
-  <script defer src="retrospective.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Answering questions with citations · System design interview</title>
+<script src="routes.js"></script>
+<link rel="stylesheet" href="interview.css">
 </head>
 <body>
-<main>
-  <article>
-    <header>
-      <h1 id="workload">Ingestion under load</h1>
-      <p class="deck">A case can arrive in a single upload. How much work should that upload be allowed to start?</p>
-      <p class="byline">Stefan Novak · STC Legal AI · 2022–23 · <a href="presentation.html">Open the presentation</a></p>
-      <nav aria-label="Article sections"><a href="#receipt">Receipt</a> · <a href="#dispatch">Fan-out</a> · <a href="#capacity">Capacity</a> · <a href="#chatops">Operations</a> · <a href="#evaluation">Review</a> · <a href="#sources">Sources</a></nav>
-    </header>
+<main class="reading">
+<a href="presentation.html">← Open the whiteboard</a>
+<article>
+<h1>Answering questions with citations</h1>
+<p>Design a system that answers questions over large document collections, with citations.</p>
+<p>I’d start at the other end of the request. Someone has clicked a citation. What do they see?</p>
+<nav aria-label="Sections">
+<a href="#scope">Scope</a><a href="#budget">Sizing</a><a href="#contract">API</a><a href="#paths">Baseline</a><a href="#replace">Failure</a><a href="#decide">Decision</a>
+</nav>
 
-    <p>By the end of 2023, 6–15 lawyers used STC Legal AI daily. Some cases exceeded 10,000 pages. If I sized the system by concurrent users, I’d miss the load that mattered. The unit I’d want to count is pages arriving per minute, along with the cost of processing each page.</p>
+<section id="scope">
+<a class="act-link" href="presentation.html#scope">01 · Scope ↗</a>
+<h2><a href="#scope">Start with the line a reader would open</a></h2>
+<p>“When does coverage start?” Page eight says, “Coverage starts on delivery.” I want a short answer, <em>on delivery</em>, with a link that opens that sentence in context. A link to the front of the document leaves most of the search to the reader.</p>
+<p>I’d ask three questions. Which documents can this request search? Must an edit appear immediately? How precisely must we locate the evidence?</p>
+<p>Assume one collection with uniform read access, checked on every request. Replacements can take time. Readers see the last published revision and can open the cited passage on the original page.</p>
+<p>That gives us three operations. Upload a document, ask a standalone question and inspect the evidence. Conversation history and web search can wait. Ask for the actual delivery date and, if this is all we have, the right response is “insufficient evidence.”</p>
+</section>
 
-    <p>The lawyers could tolerate several hours per 100 pages. I use that as a description of the workflow. It gives me neither a measured latency nor an SLA. A lawyer waiting to close a browser tab needed a much earlier answer. Could the system recover the case if the process accepting it died right now?</p>
+<section id="budget">
+<a class="act-link" href="presentation.html#budget">02 · Sizing ↗</a>
+<h2><a href="#budget">Separate collection size from request rate</a></h2>
+<p>I’ll use round assumptions to choose a starting design. A million documents at ten pages each give ten million pages. At two passages per page, we have twenty million passages to search. I’d extract and index them once per revision.</p>
+<p>Suppose 95% of questions need a complete response within four seconds. That’s an end-to-end target, including any wait for a model. A long scan has no place on that clock. We can accept an upload now and expose its progress separately.</p>
+<p>At a steady ten questions per second, assume one model call per question and a mean service time of two seconds. That’s twenty calls in service on average. Twenty slots would leave no spare capacity for variation. I’d load-test with headroom before promising the tail latency.</p>
+</section>
 
-    <h2 id="cloud">Give the receipt a precise meaning</h2>
+<section id="contract">
+<a class="act-link" href="presentation.html#contract">03 · API ↗</a>
+<h2><a href="#contract">Make “accepted” a promise we can keep</a></h2>
+<p><code>POST /documents</code> carries a collection, a document ID, the bytes and an idempotency key. I’d store immutable bytes first, then commit a revision and queued job together. Only then does the caller get <code>202</code> with both IDs. A retry with the same key and content gets that receipt back. Reusing the key for different bytes is a conflict.</p>
+<p><code>GET /jobs/{id}</code> exposes queued, processing, ready or failed. Ready means a complete revision has been published. A superseded job ends without publishing and reports why. A failed replacement leaves the prior revision available.</p>
+<figure>
+<div><b>Ask</b><span><code>POST /questions</code> with collection ID and question</span></div>
+<div><b>Answer</b><span>“On delivery” → policy, revision 1, page 8, highlighted span</span></div>
+<div><b>Abstain</b><span>Insufficient evidence in the published collection</span></div>
+<figcaption>A timeout is a service error. Reporting it as an abstention would hide a failure.</figcaption>
+</figure>
+<p>Each claim carries its own source coordinates. Opening a citation checks access again and resolves that exact revision. The page number alone could land on different words tomorrow.</p>
+</section>
 
-    <p>Here’s what I can <a href="#sources">report</a> from 2022–23. The application and workers ran on EC2 with Docker Compose. S3 held original files, Redis and Celery handled background work, and PostgreSQL stored structured results. The arrows in <a href="#cloud-title">the state diagram</a> are a reconstruction. The protocols, topology, scaling rules and failure drills below are how I’d design and test it today.</p>
+<section id="paths">
+<a class="act-link" href="presentation.html#paths">04 · Baseline ↗</a>
+<h2><a href="#paths">Draw one index between two paths</a></h2>
+<p>I’d start with a durable job table as the queue. Workers lease rows, read the stored files, extract text and split it into passages. Each passage keeps a link to its page and the span it came from. For a scan, keep the region on the image so a reader can check the transcription.</p>
+<figure>
+<div><b>Ingest</b><span>API → store file and queue job → workers → index</span></div>
+<div><b>Serve</b><span>API → retriever reads index → model → API checks citations</span></div>
+<div><b>Verify</b><span>Claim → authorized lookup → original page and span</span></div>
+<figcaption>These are responsibilities. The retriever can start as a function in the API.</figcaption>
+</figure>
+<p>After checking collection access, I’d start with lexical search over published passages. It’s easy to inspect which terms matched. A question about “cover” might miss a passage about “protection.” I’d compare semantic retrieval if those misses recur on held-out questions.</p>
+<p>Give the model a short list of passages, each with an ID. Require it to cite supplied IDs or abstain. Reject unknown IDs and fetch quotes from the stored source. This catches invented references. A real passage can still be used to support the wrong conclusion.</p>
+</section>
 
-    <figure class="example" data-example="cloud" aria-labelledby="cloud-title">
-      <svg viewBox="0 0 316 156" role="img" aria-label="Reported components: EC2 and Compose run the API and Celery workers, S3 holds original bytes, Redis carries queued work, and PostgreSQL holds records. The arrows show an illustrative division of responsibilities.">
-        <rect class="paper" x="75" y="10" width="166" height="96" rx="5"/>
-        <g class="center">
-          <text class="small" x="158" y="31">EC2 / Docker Compose</text>
-          <rect class="field" x="87" y="48" width="64" height="36" rx="4"/>
-          <text x="119" y="70">API</text>
-          <rect class="field" x="161" y="48" width="67" height="36" rx="4"/>
-          <text x="194" y="70">Celery</text>
-          <rect class="paper" x="4" y="108" width="90" height="37" rx="4"/>
-          <text x="49" y="131">S3</text>
-          <rect class="paper" x="112" y="108" width="92" height="37" rx="4"/>
-          <text x="158" y="131">Redis</text>
-          <rect class="paper" x="220" y="108" width="92" height="37" rx="4"/>
-          <text x="266" y="131">PostgreSQL</text>
-          <g data-at="1 s">
-            <path class="trace" pathLength="1" d="M119 85V97H49V106l-3 -4m3 4l3 -4"/>
-            <text class="small green" x="43" y="89">Original</text>
-          </g>
-          <g data-at="2 s">
-            <path class="trace" pathLength="1" d="M158 106V95H194V85l-3 4m3 -4l3 4"/>
-            <text class="small blue" x="136" y="99">Work</text>
-          </g>
-          <g data-at="3 s">
-            <path class="trace" pathLength="1" d="M228 66H266V106l-3 -4m3 4l3 -4"/>
-            <text class="small green" x="273" y="90">Record</text>
-          </g>
-        </g>
-      </svg>
-      <figcaption>
-        <span class="credit">Fig. 01 · Reported components · Reconstructed flow</span>
-        <strong id="cloud-title"><a href="#cloud-title">Where state lives</a></strong>
-        <span class="summary">Originals, queued work and application records serve different purposes. Replacing a process is different from recovering its state.</span>
-        <ol hidden>
-          <li>S3 holds the Original bytes. Keep those files independent of the process that accepted them.</li>
-          <li>Redis signals available Work to a Celery worker. A completion still needs its own record.</li>
-          <li>PostgreSQL holds the Record that the application can query. The arrows illustrate a reconstruction.</li>
-        </ol>
-      </figcaption>
-    </figure>
+<section id="replace">
+<a class="act-link" href="presentation.html#replace">05 · Failure ↗</a>
+<h2><a href="#replace">Replace the page while a question is running</a></h2>
+<p>Now the policy changes from delivery to payment. The edit sits behind a bulk import. The system can return a perfectly cited answer that is already out of date. Show the active revision and pending update so that delay is visible.</p>
+<p>If small edits regularly wait behind big jobs, give the table two lanes. Reserve a worker for small updates. When that lane is empty it can borrow a short bulk task, which bounds how long a new edit waits for that worker to return. Bulk jobs give up some throughput.</p>
+<p>Suppose a worker writes the corrected passage and dies before acknowledging it. Its lease expires. The next worker reads the same immutable input and uses the same extraction settings and span IDs. An upsert keyed by document, revision and span replaces the partial write. Acknowledge only after durable completion.</p>
+<figure>
+<div><b>Before</b><span>Question A pins revision 1 → “on delivery”</span></div>
+<div><b>Publish</b><span>Revision 2 is complete and still requested → switch active revision from 1 to 2</span></div>
+<div><b>After</b><span>Question B pins revision 2 → “on payment”</span></div>
+<figcaption>Question A can finish last. Its link still opens the sentence about delivery.</figcaption>
+</figure>
+<p>Stage the new passages out of view until all expected spans are searchable. In one transaction, check the newest requested revision and switch the active pointer. A late retry cannot roll it back. Filter retrieval to the published versions visible at the start of the read and carry those IDs through generation. Keep cited revisions for the promised lifetime of a citation.</p>
+</section>
 
-    <p id="receipt">I’d open an upload session with a stable key and an expected file list. Suppose the last object is finalized and the API dies before recording it. The lawyer sees a timeout. A second upload would waste bandwidth and could create another case. Instead I’d let the client resume with the same key. A reconciler can inspect unfinished sessions, match immutable object versions to expected sizes and checksums, and flag missing or mismatched files for repair.</p>
-
-    <p>Once every object checks out, I’d commit a durable manifest and an outbox row in one PostgreSQL transaction. The manifest binds the case and source revision to exact S3 version IDs and checksums. Workers read those versions, never whatever happens to be latest at a key. The outbox records the work still owed. Only then would I return “received” with a revision and status link. A repeated key with identical input returns that receipt. Changed bytes require a new revision.</p>
-
-    <figure class="example" data-example="receipt" aria-labelledby="receipt-title">
-      <svg viewBox="0 0 316 156" role="img" aria-label="An object can exist without a job. Commit the manifest and outbox together. The relay can then publish again after a crash.">
-        <g class="center">
-          <rect class="paper" x="5" y="23" width="81" height="64" rx="5"/>
-          <text x="45" y="47">Object</text><text class="small green" x="45" y="70">Finalized</text>
-          <rect class="paper" x="107" y="23" width="104" height="64" rx="5"/>
-          <text x="159" y="47">Manifest</text>
-          <rect class="paper" x="232" y="23" width="79" height="64" rx="5"/>
-          <text x="271" y="47">Queue</text>
-          <g data-at="1">
-            <path class="warning" pathLength="1" d="M90 49l13 13m0 -13l-13 13"/>
-            <text class="amber" x="159" y="70">Missing</text>
-            <text class="amber" x="158" y="130">No receipt · reconcile upload</text>
-          </g>
-          <g data-at="2 3 s">
-            <path class="trace" pathLength="1" d="M87 55H105l-5 -4m5 4l-5 4"/>
-            <text class="green" x="159" y="70">+ outbox</text>
-            <path class="trace" pathLength="1" d="M159 88v24l-4 -5m4 5l4 -5"/>
-            <text class="green" x="159" y="134">Receipt · revision saved</text>
-          </g>
-          <text data-at="1 2" class="amber" x="271" y="70">Empty</text>
-          <g data-at="3 s">
-            <path class="command" d="M212 55H230"/><path class="tip" d="M225 51l5 4l-5 4"/>
-            <text class="blue" x="271" y="70">Job ID</text>
-          </g>
-        </g>
-      </svg>
-      <figcaption>
-        <span class="credit">Fig. 02 · Reconstructed failure and proposed repair</span>
-        <strong id="receipt-title"><a href="#receipt-title">What survives a crash?</a></strong>
-        <span class="summary">An object can exist without a job. Commit the manifest and outbox together. The relay can then publish again after a crash.</span>
-        <ol hidden>
-          <li>The API stops after storage finalizes the file. Match the upload session and verify the bytes before issuing a receipt.</li>
-          <li>The transaction commits. A receipt is now safe even if the relay is down and the queue is empty.</li>
-          <li>The relay publishes the job ID. If it stops before recording success, the same ID can arrive again.</li>
-        </ol>
-      </figcaption>
-    </figure>
-
-    <p>Why pay for an outbox? Sending to Redis first could wake a worker before the manifest exists. Committing first and sending once could strand an accepted case during a restart. A relay can retry unpublished rows, at the cost of occasional duplicate delivery. I’d also reconcile unfinished work against the manifest after a lost message. A publish timestamp proves very little about a page.</p>
-
-    <h2 id="dispatch">Make the unit of recovery smaller than the unit of upload</h2>
-
-    <p>The control plane owns admission, revision state and progress. In the data plane, workers read the pinned files, discover page ranges and record a durable page inventory. They can then fetch just the source they need from storage. The broker carries small references. Putting raster images in those messages would make queue memory grow with scan size precisely when consumers fall behind.</p>
-
-    <p>I’d resist turning the inventory into thousands of simultaneous tasks. A dispatcher leases a bounded window of pages, rotating among eligible cases under a global limit and a cap per case. Keep worker prefetch small so a busy worker can’t hide the next case behind a private backlog. A strict cap may leave slots idle on a quiet day. I’d allow spare slots to be borrowed until another case waits, then return them as jobs finish.</p>
-
-    <figure class="example" data-example="dispatch" aria-labelledby="dispatch-title">
-      <svg viewBox="0 0 316 156" role="img" aria-label="The large case keeps its place in the manifest. The next slot goes to a waiting case. Stop refilling when the downstream buffer fills.">
-        <g class="center">
-          <text x="59" y="21">Case A</text><text x="257" y="21">Case B</text>
-          <path class="rule" d="M8 31H110M8 37H110M8 43H110M206 31H308"/>
-          <rect class="paper" x="56" y="74" width="93" height="36" rx="4"/>
-          <rect class="paper" x="167" y="74" width="93" height="36" rx="4"/>
-          <path class="trace" pathLength="1" d="M59 45V56H102V72l-4 -5m4 5l4 -5"/>
-          <text x="102" y="97">A · p1</text>
-          <g data-at="1">
-            <path class="command" d="M102 56H213V72"/><path class="tip" d="M209 67l4 5l4 -5"/>
-            <text x="213" y="97">A · p2</text>
-            <text class="amber" x="158" y="139">All slots busy · B waits</text>
-          </g>
-          <g data-at="2 3 s">
-            <path class="trace" pathLength="1" d="M257 34V56H213V72l-4 -5m4 5l4 -5"/>
-            <text class="green" x="213" y="97">B · p1</text>
-          </g>
-          <text data-at="2" class="green" x="158" y="139">A · p2 finished → admit B</text>
-          <g data-at="3 s">
-            <path class="warning" pathLength="1" d="M56 119H260"/>
-            <text class="amber" x="158" y="144">Buffer full · pause refill</text>
-          </g>
-        </g>
-      </svg>
-      <figcaption>
-        <span class="credit">Fig. 03 · Proposed scheduling · Schematic slots</span>
-        <strong id="dispatch-title"><a href="#dispatch-title">Who gets the next free slot?</a></strong>
-        <span class="summary">The large case keeps its place in the manifest. The next slot goes to a waiting case. Stop refilling when the downstream buffer fills.</span>
-        <ol hidden>
-          <li>Case A occupies the available OCR slots. Case B arrives. The rest of A stays in the manifest.</li>
-          <li>One worker finishes. Rotate to B before handing another page to A. No running job is interrupted.</li>
-          <li>The model queue reaches its cap. Finish admitted work but withhold new slots until the queue recovers.</li>
-        </ol>
-      </figcaption>
-    </figure>
-
-    <p>Bound each handoff too. Reserve room for in-flight results before admitting OCR. If the model buffer fills, stop issuing OCR leases until it drops below a lower threshold. That gap prevents rapid stop–start cycles. The remaining work stays visible in the inventory even when the broker looks quiet.</p>
-
-    <p id="recovery">Suppose page B’s worker dies. I’d key a result by case, revision, source, page, stage and processing version. Before commit, an expired lease makes B eligible again. After commit but before the broker acknowledgment (ACK), redelivery finds B complete. A unique constraint and a transaction covering result, completion and any next-stage intent protect racing writes. A model call may still be billed twice. A second scan carrying a new mark must remain separate evidence.</p>
-
-    <figure class="example" data-example="retry" aria-labelledby="retry-title">
-      <svg viewBox="0 0 316 156" role="img" aria-label="A loop returns to one saved row. Separate scans have distinct source labels and one carries a mark.">
-        <text x="6" y="18">Page job B</text>
-        <path class="rule" d="M160 5V151"/>
-        <rect class="paper" x="6" y="49" width="139" height="51" rx="3"/>
-        <path class="rule" d="M6 74H145M80 49V100"/>
-        <text class="small" x="15" y="66">Result</text><text class="small" x="89" y="66">State</text>
-        <g data-at="1">
-          <text x="15" y="92">—</text><text class="amber" x="89" y="92">Open</text>
-          <path class="command" d="M14 48C14 20 134 19 134 48"/>
-          <path class="tip" d="M129 42l5 6l4 -6"/>
-          <text class="blue" x="6" y="123">Resume B</text><text class="small" x="6" y="142">No result yet</text>
-        </g>
-        <g data-at="2 3 4 s">
-          <rect class="wash" x="7" y="75" width="137" height="24"/>
-          <text class="green" x="15" y="92">B</text><text class="green" x="89" y="92">Done</text>
-        </g>
-        <g data-at="2">
-          <path class="trace" pathLength="1" d="M25 24V43l-4 -5m4 5l4 -5"/>
-          <text class="amber" x="6" y="123">Worker stops</text><text class="small" x="6" y="142">after commit</text>
-        </g>
-        <g data-at="3 4 s">
-          <path class="command" d="M14 48C14 20 134 19 134 48"/>
-          <path class="tip" d="M129 42l5 6l4 -6"/>
-          <text class="green" x="6" y="123">Retry skips B</text><text class="small" x="6" y="142">One saved row</text>
-        </g>
-        <text x="174" y="18">Source scans</text>
-        <g class="scan">
-          <path class="paper" d="M175 35h75v70h-75Z"/>
-          <path class="rule" d="M184 49h48m-48 9h39m-39 9h52m-52 9h32"/>
-          <text class="script" x="184" y="98">B</text>
-        </g>
-        <g data-at="4 s">
-          <path class="paper" d="M231 46h77v70h-77Z"/>
-          <path class="rule" d="M240 60h48m-48 9h39m-39 9h52m-52 9h32"/>
-          <text class="script" x="240" y="109">D</text>
-          <path class="warning" pathLength="1" d="M271 101q-8 -10 8 -7t15 8t-19 5t8 -15"/>
-          <text class="amber" x="174" y="140">Compare marks</text>
-        </g>
-      </svg>
-      <figcaption>
-        <span class="credit">Fig. 04 · Reconstructed retry · Illustrative scans</span>
-        <strong id="retry-title"><a href="#retry-title">Two kinds of duplicate</a></strong>
-        <span class="summary">Resume an unfinished page. If B’s result is already committed, skip the write. A second scan with a mark has its own source and needs review.</span>
-        <ol hidden>
-          <li>Page B is still open. A worker can pick it up without repeating A or C.</li>
-          <li>Save B’s result and mark it complete together. The worker stops just after the commit.</li>
-          <li>A new worker retries B, sees “done” and skips the write. B still has a single result.</li>
-          <li>A second scan is different. Keep both sources so a reviewer can inspect the extra mark.</li>
-        </ol>
-      </figcaption>
-    </figure>
-
-    <h2 id="pools">Which pool would I scale?</h2>
-
-    <p id="limits">I did encounter provider limits. In 2023 I routed routine work to GPT-3.5 and harder tasks to GPT-4 and tracked tokens by case. That informed spending decisions. To diagnose a slowdown today, I’d first ask whether another worker could finish another page.</p>
-
-    <figure class="example" data-example="quota" aria-labelledby="quota-title">
-      <svg viewBox="0 0 316 156" role="img" aria-label="A rate limit delays a request. Routine and complex requests take different model paths, and both contribute to one case total.">
-        <g data-at="1 2">
-          <text x="6" y="21">Workers</text><text class="end" x="307" y="21">Provider quota</text>
-          <path class="command" d="M8 43H192M8 68H192"/>
-          <path class="tip" d="M192 43l-6 -5m6 5l-6 5M192 68l-6 -5m6 5l-6 5"/>
-          <path class="warning" pathLength="1" d="M199 31V80"/>
-          <text class="amber" x="214" y="60">429</text>
-          <g data-at="1"><text x="6" y="118">More workers, same limit</text></g>
-          <g data-at="2">
-            <path class="warning" pathLength="1" d="M9 105H127M9 99V111M127 99V111"/>
-            <path class="command" d="M134 105H297"/>
-            <path class="tip" d="M297 105l-7 -5m7 5l-7 5"/>
-            <text class="amber" x="46" y="134">Wait</text><text class="blue" x="194" y="134">Retry</text>
-          </g>
-        </g>
-        <g data-at="3 4 s">
-          <text class="small" x="7" y="17">Work</text><text class="small" x="167" y="17">Model</text>
-          <text x="7" y="45">Routine</text><text x="7" y="81">Complex</text>
-          <path class="command" d="M82 40H155M82 76H155"/>
-          <path class="tip" d="M155 40l-6 -5m6 5l-6 5M155 76l-6 -5m6 5l-6 5"/>
-          <text class="blue" x="167" y="45">GPT-3.5</text><text class="blue" x="167" y="81">GPT-4</text>
-          <path class="rule" d="M7 101H231"/>
-          <text x="7" y="128">Case tokens</text>
-          <g data-at="4 s">
-            <path class="trace" pathLength="1" d="M236 40H276V76M236 76H276V123H202l6 -5m-6 5l6 5"/>
-            <text class="green" x="110" y="128">Both paths</text>
-          </g>
-          <text class="small" data-at="3" x="110" y="128">Count both paths</text>
-        </g>
-      </svg>
-      <figcaption>
-        <span class="credit">Fig. 05 · Owner-reported 2023 routing · Illustrative traffic</span>
-        <strong id="quota-title"><a href="#quota-title">A limit and a running total</a></strong>
-        <span class="summary">A 429 could prompt a wait before retry. In 2023, routine work went to GPT-3.5 and harder tasks to GPT-4. Both counted toward the case’s token use.</span>
-        <ol hidden>
-          <li>Suppose the provider returns 429. Sending another worker to the same limit won’t clear it.</li>
-          <li>One option is to back off and retry later. The provider still sets the limit.</li>
-          <li>A separate choice in 2023 sent routine work to GPT-3.5 and harder tasks to GPT-4.</li>
-          <li>Add both paths to the case’s token count. The total alone can’t establish savings.</li>
-        </ol>
-      </figcaption>
-    </figure>
-
-    <p>If confirmation latency climbs as API CPU saturates and database checkout stays quick, I’d add API replicas. If receipts are fast but eligible OCR work keeps aging, I’d look at CPU time and peak memory per raster. Bound slots by both available cores and usable memory divided by peak bytes per slot, leaving room for the process and decode buffers. More processes on a full host can kill workers and create retries. Larger scans may need isolated low-concurrency workers or hosts with more RAM.</p>
-
-    <p>For model calls, budget requests per minute (RPM) and tokens per minute (TPM) across the pool. Reserve for output too. On a 429, respect the provider’s retry delay, add jitter and charge retries to the same budget. Allow extra callers only when concurrency limits throughput and both budgets have room. If database checkout is slow instead, cap aggregate writer connections across replicas, reserve connections for receipts and release them before external calls. Scaling a pool with a fresh connection budget per replica could take the API down with it.</p>
-
-    <p id="capacity"><strong>Here’s a synthetic capacity plan.</strong> Assume uniform pages, warm workers, no retries and negligible startup and transfer time. Four memory-safe OCR slots at 3 seconds/page give 4 × 60 ÷ 3 = 80 pages/min. Assume the database sustains 90 result writes/min after other traffic, one write per page. Each page needs one model request and 1,000 tokens total. At 60 RPM and 40,000 TPM the model allows min(60, 40,000 ÷ 1,000) = 40 pages/min. That is the tightest limit.</p>
-
-    <figure class="example" data-example="pools" aria-labelledby="pools-title">
-      <svg viewBox="0 0 316 156" role="img" aria-label="Four OCR slots can process 80 pages/min. The model token budget permits 40. A database capable of 90 writes/min has spare capacity.">
-        <text x="6" y="18">Pages/min</text>
-        <text x="6" y="48">OCR</text><text x="6" y="82">Model</text><text x="6" y="116">DB</text>
-        <g data-at="1 2 3 s">
-          <rect class="paper" x="65" y="32" width="176" height="21" rx="3"/>
-          <text x="249" y="48">80</text>
-        </g>
-        <g data-at="2 3 s">
-          <rect class="wash" x="65" y="66" width="88" height="21" rx="3"/>
-          <text class="green" x="161" y="82">40</text>
-        </g>
-        <g data-at="3 s">
-          <rect class="paper" x="65" y="100" width="198" height="21" rx="3"/>
-          <text x="271" y="116">90</text>
-          <path class="warning" pathLength="1" d="M153 24V126"/>
-          <text class="amber center" x="158" y="147">Token ceiling · 40 pages/min</text>
-        </g>
-        <text data-at="1" class="blue" x="6" y="147">4 slots × 20 pages/min</text>
-        <text data-at="2" class="blue" x="6" y="147">40,000 tokens/min ÷ 1,000 per page</text>
-      </svg>
-      <figcaption>
-        <span class="credit">Fig. 06 · Synthetic capacity plan</span>
-        <strong id="pools-title"><a href="#pools-title">Which resource runs out first?</a></strong>
-        <span class="summary">Four OCR slots can process 80 pages/min. The model token budget permits 40. A database capable of 90 writes/min has spare capacity.</span>
-        <ol hidden>
-          <li>Assume enough memory for four simultaneous rasters. Three seconds per page gives each slot 20 pages/min.</li>
-          <li>At one request per page, 60 RPM would allow 60 pages/min. Tokens run out first at 40 pages/min.</li>
-          <li>One result write per page leaves the database under its assumed limit. Faster OCR alone only adds waiting work.</li>
-        </ol>
-      </figcaption>
-    </figure>
-
-    <p>Start empty and accept 60 pages/min for 10 minutes. The system accepts 600 pages and finishes 400, leaving 200 outstanding. That includes work still in the manifest if backpressure has paused dispatch. If arrivals drop to 20 pages/min, spare capacity is 40 − 20 = 20 pages/min. Draining 200 pages takes 10 more minutes. If arrivals stay at 40, the backlog never shrinks.</p>
-
-    <figure class="example" data-example="capacity" aria-labelledby="capacity-title">
-      <svg viewBox="0 0 316 156" role="img" aria-label="Ten minutes at 60 pages/min builds a 200-page backlog. At 20 new pages/min and 40 completions/min it clears in another 10 minutes.">
-        <g class="center">
-          <text x="158" y="17">Outstanding pages</text>
-          <path class="rule" d="M24 32V117H292"/>
-          <text class="small" x="24" y="140">0</text><text class="small" x="158" y="140">10 min</text>
-          <text class="small" x="282" y="140">20 min</text>
-          <g data-at="1">
-            <path class="warning" pathLength="1" d="M24 116L91 80"/>
-            <text class="amber" x="109" y="64">+20 pages/min</text>
-          </g>
-          <g data-at="2 3 s">
-            <path class="warning" pathLength="1" d="M24 116L158 44"/>
-            <text class="amber" x="158" y="37">200 pages</text>
-          </g>
-          <g data-at="3 s">
-            <path class="trace" pathLength="1" d="M158 44L292 116l-7 -1m7 1l-4 -6"/>
-            <text class="small green" x="257" y="72">−20/min</text>
-          </g>
-        </g>
-      </svg>
-      <figcaption>
-        <span class="credit">Fig. 07 · Synthetic burst · Fluid approximation</span>
-        <strong id="capacity-title"><a href="#capacity-title">How long does the backlog last?</a></strong>
-        <span class="summary">Ten minutes at 60 pages/min builds a 200-page backlog. At 20 new pages/min and 40 completions/min it clears in another 10 minutes.</span>
-        <ol hidden>
-          <li>The system starts empty. Each minute 60 pages arrive and 40 finish. Outstanding work grows by 20 pages/min.</li>
-          <li>At minute 10, 600 pages have arrived and 400 have finished. The difference is a count of pages.</li>
-          <li>Arrivals fall to 20 pages/min. Spare capacity clears 200 pages by minute 20. Individual waits depend on scheduling.</li>
-        </ol>
-      </figcaption>
-    </figure>
-
-    <p>Would I tell a lawyer the next page will wait ten minutes? Under strict FIFO a page joining behind 200 others waits roughly 200 ÷ 40 = 5 minutes for its turn. Later arrivals join behind it. Fair rotation changes that order. Neither calculation predicts a case’s p95 time to a draft. And a perfectly sized pool can still lose every job published across a broken handoff. Capacity and durable recovery need separate tests.</p>
-
-    <h2 id="chatops">Find the first stage that stopped advancing</h2>
-
-    <p>I’d count ready, running, retry-delayed, failed and completed pages per stage and reconcile those counts to the inventory, including pages still blocked upstream. Compare arrivals, completions and retries per minute. The oldest eligible age measures how long the longest-waiting runnable item has waited. A stage’s p95 queue wait measures ready-to-start time for attempts that actually started in a recent window. That percentile can look healthy while one case starves. Break it down by case size and track total age since receipt through backoff.</p>
-
-    <p>I’d scale OCR on sustained age growth with CPU pressure and downstream headroom, then wait for new workers to warm up before adjusting again. Rising model age alongside 429s calls for slower admission. Flat completions with an empty queue and pending pages call for a check of the outbox and expired leases. Those are three different incidents.</p>
-
-    <figure class="example" data-example="ops" aria-labelledby="ops-title">
-      <svg viewBox="0 0 316 156" role="img" aria-label="In this proposal a run alert points to a restricted console. The job service enforces the action and publishes a receipt.">
-        <g class="center">
-          <rect class="paper" x="4" y="34" width="88" height="72" rx="5"/>
-          <text x="48" y="60">Thread</text>
-          <rect class="paper" x="114" y="34" width="88" height="72" rx="5"/>
-          <text x="158" y="60">Console</text>
-          <rect class="paper" x="224" y="34" width="88" height="72" rx="5"/>
-          <text x="268" y="60">Job state</text>
-          <g data-at="1 s"><rect class="wash" x="11" y="70" width="74" height="28" rx="4"/><text class="small green" x="48" y="89">Alert</text></g>
-          <g data-at="2 s">
-            <path class="trace" pathLength="1" d="M93 84H112l-4 -4m4 4l-4 4"/>
-            <rect class="wash" x="121" y="70" width="74" height="28" rx="4"/><text class="small green" x="158" y="89">Authorize</text>
-          </g>
-          <g data-at="3 s">
-            <path class="trace" pathLength="1" d="M203 84H222l-4 -4m4 4l-4 4"/>
-            <rect class="wash" x="231" y="70" width="74" height="28" rx="4"/><text class="small green" x="268" y="89">Receipt</text>
-            <path class="trace" pathLength="1" d="M268 108V126H48V108l-4 4m4 -4l4 4"/>
-          </g>
-        </g>
-      </svg>
-      <figcaption>
-        <span class="credit">Fig. 08 · Proposed ChatOps workflow</span>
-        <strong id="ops-title"><a href="#ops-title">The thread reports. The job service decides.</a></strong>
-        <span class="summary">A run alert leads to the restricted console. The job service checks permission and current state. A receipt shows what actually happened.</span>
-        <ol hidden>
-          <li>Post an alert with an opaque run ID and the stalled stage. Keep case contents out.</li>
-          <li>Open the restricted console to authorize a limited recovery action.</li>
-          <li>The job service rechecks state and links the outcome receipt back to the incident.</li>
-        </ol>
-      </figcaption>
-    </figure>
-
-    <p>My proposed ChatOps thread would carry only an opaque run ID, stalled stage, age and restricted console link. After bounded retries, park persistent failures for inspection. Once the cause is fixed, an authorized operator can request a small redrive. The job service rechecks permission, current revision and pending state at execution, rejects stale work and records the outcome. I’d verify new completions before widening the batch. No case files, names, prompts or drafts belong in chat.</p>
-
-    <h2 id="evaluation">Follow the page into the draft</h2>
-
-    <p>Even when counts balance, a role can be wrong. In this fictional example the lawyer catches one verb. I’d bind approval to the reviewed source revision and invalidate dependent drafts on replacement. That still leaves a second check. Does the writer preserve what the lawyer approved?</p>
-
-    <figure class="example" data-example="review" aria-labelledby="review-title">
-      <svg viewBox="0 0 316 156" role="img" aria-label="A spreadsheet compares B’s role with the source. The draft stays locked through correction and opens only after lawyer approval.">
-        <text class="script" x="10" y="21">“Recorded by B”</text>
-        <path class="trace" pathLength="1" d="M12 25q45 -3 102 0"/>
-        <rect class="paper" x="9" y="37" width="298" height="58"/>
-        <rect class="field" x="78" y="64" width="111" height="30"/>
-        <path class="rule" d="M9 63H307M77 37V95M190 37V95"/>
-        <text class="small" x="19" y="55">Name</text><text class="small" x="87" y="55">Role</text>
-        <text class="small" x="201" y="55">Model score</text>
-        <text x="20" y="85">B</text><text x="201" y="85">High</text>
-        <text data-at="1" class="amber" x="87" y="85">Gave</text>
-        <text data-at="2 3 4 s" class="green" x="87" y="85">Recorded</text>
-        <g data-at="1 2">
-          <path class="warning" pathLength="1" d="M135 96V117M120 117H150"/>
-          <text class="center amber" x="158" y="141">Draft locked · awaiting approval</text>
-        </g>
-        <g data-at="3 4 s">
-          <path class="trace" pathLength="1" d="M135 96V117h19l-5 -4m5 4l-5 4"/>
-          <text class="green" x="165" y="121">Lawyer approved</text>
-          <text data-at="3" x="9" y="146">Ready to draft</text>
-          <text data-at="4 s" class="script" x="9" y="146">“B recorded the statement.”</text>
-        </g>
-      </svg>
-      <figcaption>
-        <span class="credit">Fig. 09 · Proposed review · Illustrative field</span>
-        <strong id="review-title"><a href="#review-title">Who can open the gate?</a></strong>
-        <span class="summary">Despite high confidence, the role is wrong. A lawyer changes “Gave” to “Recorded” and approves the field before the draft can use it.</span>
-        <ol hidden>
-          <li>The score is high. The source says B recorded the statement, but the field says B gave it.</li>
-          <li>The lawyer corrects the role. Generation still has to wait.</li>
-          <li>The lawyer approves the corrected field. Generation can now begin.</li>
-          <li>The draft takes its verb from the approved role.</li>
-        </ol>
-      </figcaption>
-    </figure>
-
-    <p>I’d replay both versions against identical manifests and arrival schedules. Kill a worker on each side of commit, interrupt publication and inject throttling. Check for missing results, duplicate rows and stale exports. Then trace a required passage through OCR, retrieval, context packing and generation. A retrieval hit can disappear before the writer ever sees it.</p>
-
-    <figure class="example" data-example="context" aria-labelledby="context-title">
-      <svg viewBox="0 0 316 156" role="img" aria-label="Search and model input are compared line by line. The input can hold only two of the three lines.">
-        <text x="7" y="17">Search found</text><text x="185" y="17">Model sees</text>
-        <path class="rule" d="M8 26H133M185 26H309"/>
-        <rect class="paper" x="7" y="34" width="126" height="102"/>
-        <path class="rule" d="M7 68H133M7 102H133"/>
-        <g data-at="1"><text class="amber" x="16" y="56">Missing</text></g>
-        <g data-at="2 3 s">
-          <rect class="wash" x="8" y="35" width="124" height="32"/>
-          <text x="16" y="56">Recorded by</text>
-        </g>
-        <text class="script" x="16" y="91">B</text><text x="16" y="124">Other account</text>
-        <path class="trace" pathLength="1" d="M134 85H181l-6 -5m6 5l-6 5"/>
-        <g data-at="1 2">
-          <path class="trace" pathLength="1" d="M134 119H181l-6 -5m6 5l-6 5"/>
-          <text x="191" y="124">Other account</text>
-        </g>
-        <g data-at="2">
-          <path class="warning" pathLength="1" d="M134 51H152m2 -6l11 12m0 -12l-11 12"/>
-          <text class="amber" x="191" y="56">Cut for space</text>
-        </g>
-        <g data-at="3 s">
-          <path class="trace" pathLength="1" d="M134 51H181l-6 -5m6 5l-6 5"/>
-          <path class="warning" pathLength="1" d="M134 119H152m2 -6l11 12m0 -12l-11 12"/>
-          <text x="191" y="56">Recorded by</text>
-          <text class="amber" x="191" y="124">Displaced</text>
-        </g>
-        <text class="script" x="191" y="91">B</text>
-        <rect class="window" x="184" y="34" width="126" height="68" rx="3"/>
-      </svg>
-      <figcaption>
-        <span class="credit">Fig. 10 · Proposed experiment · Illustrative excerpts</span>
-        <strong id="context-title"><a href="#context-title">Where did the heading go?</a></strong>
-        <span class="summary">A search miss leaves no heading to pack. On a hit, keeping “Recorded by” with B displaces a conflicting note from the same space.</span>
-        <ol hidden>
-          <li>Search misses the heading. Even a longer excerpt of these results can’t restore it.</li>
-          <li>Search now finds it. A short excerpt cuts the heading but keeps the conflicting note.</li>
-          <li>Keep the heading with B. The same space now excludes the conflicting note.</li>
-        </ol>
-      </figcaption>
-    </figure>
-
-    <p>A prompt that drops a heading may cost less and take longer to verify. In <a href="#audit-title">this synthetic pair</a>, the reviewer traces the unsupported role back to that first loss.</p>
-
-    <figure class="example" data-example="audit" aria-labelledby="audit-title">
-      <svg viewBox="0 0 316 156" role="img" aria-label="Hold out whole cases and compare two drafts on identical evidence. Trace the heading from the reviewer’s selection to search and model input.">
-        <g data-at="1">
-          <text x="7" y="20">Tuning</text><text x="171" y="20">Held out</text>
-          <path class="rule" d="M151 5V148"/>
-          <path class="paper" d="M10 38H49L56 46H132V105H10Z"/>
-          <path class="wash" d="M171 38H210L217 46H304V105H171Z"/>
-          <text x="23" y="79">Case X</text><text x="186" y="79">Case Y</text>
-          <path class="trace" pathLength="1" d="M238 106V118H195V130m43 -12H281V130"/>
-          <text class="green" x="171" y="146">Draft A</text><text class="green" x="255" y="146">Draft B</text>
-        </g>
-        <g data-at="2 3 s">
-          <text class="small" x="6" y="16">Same held-out case</text>
-          <text class="blue" x="178" y="16">A</text><text class="blue" x="254" y="16">B</text>
-          <path class="rule" d="M6 24H308M6 101H308"/>
-          <text x="6" y="45">Model cost</text><text x="6" y="69">Unsupported</text><text x="6" y="93">Review time</text>
-          <text x="160" y="45">Lower</text><text x="238" y="45">Higher</text>
-          <text class="amber" x="160" y="69">1 claim</text><text class="green" x="238" y="69">None</text>
-          <text class="amber" x="160" y="93">Longer</text><text x="238" y="93">Shorter</text>
-        </g>
-        <text data-at="2" class="script" x="6" y="132">Where did A lose the heading?</text>
-        <g data-at="3 s">
-          <text class="small" x="6" y="120">A’s heading</text>
-          <text class="green" x="6" y="145">Marked</text><text class="green" x="105" y="145">Found</text>
-          <path class="trace" pathLength="1" d="M65 140H96l-6 -4m6 4l-6 4"/>
-          <path class="warning" pathLength="1" d="M154 140H175m2 -5l10 10m0 -10l-10 10"/>
-          <text class="amber" x="195" y="145">Cut from input</text>
-        </g>
-      </svg>
-      <figcaption>
-        <span class="credit">Fig. 11 · Proposed evaluation · Illustrative results</span>
-        <strong id="audit-title"><a href="#audit-title">The first missing line</a></strong>
-        <span class="summary">On the same held-out case, compare model cost, unsupported claims and review time. Here search finds the heading, but the model input omits it. Packing is the first failure.</span>
-        <ol hidden>
-          <li>Set aside a whole case before tuning. Give both models the same reviewed facts and passages.</li>
-          <li>Draft A costs less to generate. Its unsupported claim takes the reviewer longer to check.</li>
-          <li>Follow the heading marked by the lawyer. Search found it. Packing dropped it before generation.</li>
-        </ol>
-      </figcaption>
-    </figure>
-
-    <section id="eval-rubric" class="eval-rubric" aria-labelledby="eval-rubric-title">
-      <h3 id="eval-rubric-title">Would the answer survive review?</h3>
-      <p>I saw invented facts and wrong roles at STC in 2022–23. The hybrid evaluation below is what I’d propose today. All cases, judge calls, counts and costs in this example are synthetic.</p>
-      <p>I’d split by whole case, keeping every revision together. Development, judge calibration and the sealed release test need different cases. Before seeing drafts, lawyers mark required facts, exact passages, material errors and questions the evidence leaves open. Freeze that record, the question, manifest and evidence revision for both runs.</p>
-      <p><strong>Deterministic checks come first.</strong> Reconcile unique page results with the manifest. Reject missing fields, invalid schemas, stale source IDs and quotes that don’t match the cited lines. Count failures against the version that produced them. A valid locator still can’t tell me whether the verb is right.</p>
-      <dl>
-        <dt>Grounding and citation, 0–2</dt>
-        <dd>Score 2 for supported claims, 1 for an imprecise citation and 0 for an unsupported or contradicted material claim. Zero is a release veto.</dd>
-        <dt>Coverage and abstention, 0–2</dt>
-        <dd>Score 2 for complete facts with uncertainty flagged, 1 for a minor omission and 0 for a material miss or unjustified answer.</dd>
-        <dt>Review burden, 0–2</dt>
-        <dd>Score 2 for routine review, 1 for a local edit and 0 for a substantial rewrite. Time the review separately.</dd>
-      </dl>
-      <p id="eval-trace"><strong>Find the first loss.</strong> If a heading is on the scan but absent from the transcript, investigate OCR loss. In the transcript but outside the top five means a retrieval miss. Found but cut before generation means a packing drop. If the writer saw the heading and still invented a role, I’d investigate unsupported writing. Keep the bad claim on the record even when an earlier stage failed.</p>
-
-      <h3 id="eval-judge">What would I ask an LLM judge?</h3>
-      <p>I’d hide version names, shuffle the baseline and candidate and withhold lawyer verdicts. The judge gets the question, source passages, actual excerpts and drafts. For each material claim, require a structured record with the claim, verbatim quote, revision and locator, verdict, severity, confidence and expected action. Allow supported, contradicted or insufficient evidence. If there’s no matching span, return an empty citation and require abstention. Check for omitted facts separately. Verify every returned quote and route malformed records to a lawyer.</p>
-      <p>Take draft A in the <a href="#audit-title">synthetic pair</a>. Its claim is “B gave the statement.” Its quote is “B” at revision 3, page 4, line 8. The judge returns insufficient evidence, critical severity and high confidence that the writer should abstain on who spoke. That single letter is a perfect text match.</p>
-      <p>I’d repeat the judgment in reverse order and map the results back to each draft. The judge helps prioritize review. Its scores never decide release. For pairwise human review, lawyers read the source without seeing model verdicts and pick A, B or a tie. They can veto either draft. Have two lawyers score a sample independently and adjudicate material disagreements before unblinding.</p>
-
-      <h3 id="eval-calibration">Which critical errors did the judge miss?</h3>
-      <p>I’d check the judge on a separate held-out set. In this synthetic calibration, lawyers label all 20 pairs for a new critical error. With the judge and rubric frozen, the first pass flags three of four critical pairs and two of 16 others. That’s 3/4 sensitivity and 3/20 disagreements with lawyers. Of 15 pairs the judge cleared, one was a false negative. Four critical cases are too few to trust that sensitivity on the next batch.</p>
-      <p id="eval-audit"><strong>Replay the review queue.</strong> Route every critical flag, disagreement between orders, high-risk case and low-confidence call. Replaying the rule on those 20 synthetic cases gives five flags plus one order flip after removing duplicates. Split the remaining 14 agreements into long files, noisy scans, conflicts and routine cases. Draw one at random from each group. That would put ten pairs in front of lawyers. We still need all 20 labels to measure the judge.</p>
-      <p>In that synthetic audit, both orders cleared a role reversal on a noisy scan. The lawyer checked the image and caught the false negative. I’d log the missed span, expand review to the whole affected slice and suspend automatic filtering there. After changing the judge or rubric, I’d recalibrate on fresh cases.</p>
-
-      <h3 id="eval-pair">Would I ship to save four minutes?</h3>
-      <p>In a separate synthetic 40-case comparison, lawyers review every pair. Median review falls from 12 to 8 minutes. Look at the pair that cites page 4. Both versions retrieve the required passage in the top five (recall@5 of 1/1). Only the baseline keeps “Recorded by” with B. The lawyer vetoes A’s unsupported role. Revealing the version names tells us A is the candidate. That one case took longer to check even as the median fell. One new critical error blocks release.</p>
-
-      <h3 id="eval-fix">Change the two lines the writer sees</h3>
-      <p>I’d keep this synthetic failure as a regression and retire the exposed set from release decisions. Replay revision 3 with the same question, ranked hits, two-line budget, writer and decoding settings. Change only the packer. Keep the heading and name together, and flag the displaced account for manual review. In the replay the answer changes from “B gave the statement” to “B recorded the statement” with page 4, lines 7–8. It leaves the speaker unknown. I’d have a lawyer verify both the correction and the conflict against the scan.</p>
-      <p id="eval-slices"><strong>Try to break the fix.</strong> In 12 separate synthetic stress cases, lawyers compare the failed and repaired packers blind. Supported roles rise from 3/4 to 4/4 on long files and 2/4 to 3/4 on noisy scans. The fix corrects two wrong roles and preserves every correct one. The same needless abstention remains on one answerable scan. On four unresolved conflicts, both versions correctly abstain every time.</p>
-      <p id="eval-cost"><strong>Price the change.</strong> Across those 12 synthetic pairs, total lawyer time falls from 108 to 96 minutes. Model spend including retries and both judge orders rises from $12.00 to $12.60, or five cents more per completed case. I’d spend that to save a minute per case and correct two answers. Before a shadow trial I’d require a fresh sealed comparison with the current version. For each slice I’d check critical errors, omissions, false abstentions, review minutes and p95 time from receipt to a reviewable draft.</p>
-    </section>
-
-    <h2 id="rollout">Can the live queue afford a trial?</h2>
-
-    <p>During the ten-minute drain, all 40 pages/min are spoken for. Spending the spare 20 on shadow requests would keep the backlog at 200 pages for as long as the trial ran. I’d sample only with headroom, suppress candidate exports and pause the trial first if live jobs age. Record disagreements, compared revisions and the reviewer’s decision. On failure keep the current version and replay the same burst. On success start small. I’d expand only if the queue recovers and the lawyer can still verify the draft against the exact files on the receipt.</p>
-  </article>
-  <footer aria-label="Source notes">
-    <h2 id="sources">Source notes</h2>
-    <p>Stefan Novak’s recollections cover the <a href="archive/v4-public.pdf#page=1">workload and team size</a>, <a href="archive/v7-public.pdf#page=3">background processing</a>, <a href="archive/v8-public.pdf#page=11">production experience</a> and <a href="archive/v7-public.pdf#page=11">model costs</a>. The companion records the <a href="companion.html#p-doc-draft-account">review and rendering tools</a>. The <a href="archive/v12-public.pdf#page=6">correction workflow</a> and <a href="archive/v12-public.pdf#page=10">evaluation plan</a> are later proposals.</p>
-    <p>OpenAI’s March 2023 announcements for the <a href="https://openai.com/index/introducing-chatgpt-and-whisper-apis/">GPT-3.5 Turbo API</a> and <a href="https://openai.com/index/gpt-4-research/">GPT-4</a> give the public timeline. The exact rollout dates at STC are unknown.</p>
-    <nav aria-label="More on STC Legal AI"><a href="index.html">Technical whiteboard</a> · <a href="companion.html">Written companion</a></nav>
-  </footer>
+<section id="decide">
+<a class="act-link" href="presentation.html#decide">06 · Decision ↗</a>
+<h2><a href="#decide">Test the answer before buying capacity</a></h2>
+<p>Hold out entire collections. Have an independent reviewer mark answerability from the original pages, then judge each claim against its cited span without knowing which design produced it. Track the fraction of claims supported. The reviewer can reject a change that introduces a material unsupported claim even if it runs faster.</p>
+<p>Remove the only sentence about coverage and ask again. Among unanswerable questions, how often did we answer anyway? Among answerable questions, how often did we abstain? A system that always refuses looks excellent on the first measure alone.</p>
+<p>Replay the same question mix under load. Measure p95 time to a complete response at the API, split by answer and abstention as well as overall. Report errors and timeouts alongside it. Trace individual slow requests through retrieval, queue wait and generation. Adding stage percentiles would mix different requests.</p>
+<p>Here’s my next decision. Suppose we start with 32 concurrent model slots. At a sustained 12 calls per second and a two-second mean, we’d occupy 24 slots on average, or 75%. I’d use that as a review point. If model wait is growing and the four-second target is at risk, add inference capacity. If index reads are queuing instead, test a read replica with the same publication checks. If neither is waiting, keep the simpler design.</p>
+</section>
+</article>
+<footer><a href="presentation.html">Whiteboard</a><a href="history.html">Provenance &amp; archive</a></footer>
 </main>
 </body>
 </html>
