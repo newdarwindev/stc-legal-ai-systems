@@ -61,7 +61,7 @@ const specs=[
   ["control-split","Fee"],["supported","1/3"],["timeout","599 ms"],["veto","Reject challenger"],
   ["scan-scope","5 / 5 scored"],["probe-a","1 / 2 overlap"],["recheck-access","wait for r2"],["conclude","keep exact"]
 ];
-const titles=new Set();
+const titles=new Set(), spoken=new Set(), questions=new Set();
 const key=key=>win.fire("keydown",{key});
 assert.match(get("chapter").textContent,/RAG/);
 assert.equal(get("anchor").children.length,1);
@@ -92,6 +92,10 @@ for(const id of anchors.slides){
     assert.ok(drawing().every(el=>!Object.values(el).some(v=>typeof v==="number" && !Number.isFinite(v))));
     const title=get("title").textContent;
     titles.add(title);
+    spoken.add(get("spoken").textContent);
+    questions.add(get("question").textContent);
+    assert.match(get("question").textContent,/\?$/);
+    assert.match(get("origin").textContent,/owner|reported|reconstruction|synthetic|propos|scaling/i);
     assert.equal(title,get("diagram-title").textContent);
     assert.ok(title.length<=52 && get("check").textContent);
     assert.match(get("proof").textContent,/reported|synthetic|proposed/i);
@@ -203,6 +207,38 @@ for(const id of anchors.slides){
   assert.equal(diagrams.size,4);
 }
 assert.equal(titles.size,32);
+assert.equal(spoken.size,32);
+assert.equal(questions.size,32);
+const layers=["story","visual","qa","evidence"];
+const keys="sdqe";
+function expectLayers(mask){
+  layers.forEach((id,i)=>{
+    const on=!!(mask & (1<<i));
+    assert.equal(get(id).hidden,!on);
+    assert.equal(get("toggle-"+keys[i])["aria-pressed"],String(on));
+  });
+  assert.equal(get("pause").hidden,mask!==0);
+  assert.equal(get("replay").disabled,!(mask&2));
+}
+expectLayers(6);
+for(let mask=0;mask<16;mask++){
+  key("0");
+  for(let i=0;i<4;i++)if((mask^6)&(1<<i))key(keys[i]);
+  expectLayers(mask);
+  for(let i=0;i<4;i++){
+    get("toggle-"+keys[i]).fire("click");
+    expectLayers(mask^(1<<i));
+    key(keys[i].toUpperCase());
+    expectLayers(mask);
+  }
+  assert.equal(location.hash,"#s08-4");
+}
+key("0");
+for(const extra of [{repeat:true},{ctrlKey:true},{altKey:true},{metaKey:true},{shiftKey:true},{isComposing:true},{defaultPrevented:true}]){
+  for(const key of "sdqe0r")win.fire("keydown",{key,...extra});
+  expectLayers(6);
+  assert.equal(location.hash,"#s08-4");
+}
 assert.ok(get("next").disabled);
 key("Home");
 assert.ok(get("prev").disabled);

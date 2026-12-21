@@ -15,9 +15,24 @@ The public copies can differ from early private layouts. The archive identifies 
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open http://127.0.0.1:8000/#s05 or open `index.html` directly offline. Left and Right, Page Up and Page Down, the arrow buttons and horizontal swipes move one beat. Shortcuts leave focused controls alone. Reset returns to the current slide’s first step. Home and End jump to the first and last boards. Steps advance manually.
+Open `index.html` directly offline or use http://127.0.0.1:8000/#s05. The interview starts with Diagram and Q&A. Use the keys below or tap the matching buttons. Each layer changes independently. The selection stays with you through steps, chapter jumps, reset and browser history. Reloading restores the interview view at the current hash.
 
-Motion starts off when the system requests reduced motion. The Motion switch stops effects immediately, leaving the complete illustration in place. Use ↻ to replay the current illustration without changing the URL. Each board links to local PDF pages. Expand **Trace & assumptions** below the controls for the text equivalent and implementation details.
+| Key | Action |
+| --- | --- |
+| S | Story, a first-person walkthrough with a source label for each beat |
+| D | Diagram, the animated trace of the current decision |
+| Q | Interview question and short answer |
+| E | Evidence, assumptions, detailed reasoning and local PDF pages |
+| 0 | Restore Diagram and Q&A at this step |
+| ? | Open or close help. Escape also closes it |
+| ← / → or Page Up / Page Down | Move one step. Buttons and horizontal swipes work too |
+| Home / End | Jump to the first or last step |
+| R | Reset to the first step of this chapter |
+| P or ↻ | Replay the visible diagram when motion is on |
+
+For Story alone, press **0, S, D, Q** in sequence. Turning everything off leaves the title, navigation and a restore button. Steps advance manually. Shortcuts leave text entry and feedback alone. Navigation keys leave focused buttons and links alone. Motion starts off with reduced motion and the Motion switch cancels effects immediately. Expand **Diagram transcript** below the controls for the text equivalent.
+
+The intended rehearsal split is roughly 70% systems and 30% RAG evaluation and tuning. Follow page 42 through intake, dispatch, capacity and recovery, then test retrieval, edits, answer quality and index choices. Evidence distinguishes the owner’s account from design proposals and synthetic tests.
 
 Leaving feedback on GitHub requires sign-in and explicit public consent. The presentation itself requires no sign-in, dependencies, app server, or model API.
 

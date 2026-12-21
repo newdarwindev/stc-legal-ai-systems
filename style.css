@@ -25,23 +25,54 @@ header a {display:flex;align-items:center;min-height:44px}
 #motion::after {content:" off"}
 #motion[aria-pressed=true]::after {content:" on";color:var(--blue)}
 .scene {
-  display:grid;flex:1;grid-template-columns:minmax(0,1.55fr) minmax(350px,1fr);
+  display:grid;flex:1;grid-template-columns:minmax(0,1.35fr) minmax(370px,1fr);
   gap:clamp(12px,2.6vh,32px) 4%;align-items:center;align-content:center;
   padding-block:18px;touch-action:pan-y pinch-zoom
 }
 h1,h2 {font-size:clamp(24px,2.6vw,36px);line-height:1.16;letter-spacing:-.025em;margin:0;font-weight:650}
-h1 {grid-column:1/-1}
+.heading {grid-column:1/-1}
 figure {margin:0;min-width:0}
-#diagram {display:block;width:100%;max-height:64vh;font-family:Arial,sans-serif}
+#diagram {display:block;width:100%;max-height:58vh;font-family:Arial,sans-serif}
 .wire-label {paint-order:stroke;stroke:white;stroke-width:4px}
 .notes {font:clamp(14px,1.2vw,17px)/1.45 var(--mono);overflow-wrap:anywhere}
-#proof {font:600 .96em/1.4 system-ui,sans-serif;color:var(--blue)}
+#proof {margin-top:6px;font:600 14px/1.4 system-ui,sans-serif;color:var(--blue)}
 dl {display:grid;grid-template-columns:auto 1fr;margin:1em 0}
 dt,dd {border-top:1px solid var(--line);padding:.58em 0}
 dt {color:var(--dim);padding-right:1em}
 dd {margin:0}
-#check {color:#9b3218;font-weight:600}
-#sources {flex-wrap:wrap;gap:0 1.2em;font-size:14px;margin-top:14px}
+#layers {display:flex;align-items:center;gap:6px;margin-top:10px}
+#layers button {display:flex;align-items:center;justify-content:center;gap:9px;padding:0 15px;border-radius:7px;color:var(--dim);font-size:15px;font-weight:600;background:#eff3f7}
+kbd {display:grid;place-items:center;font:600 14px var(--mono);width:24px;height:24px;border-radius:5px;background:white;border:1px solid #ccd6df}
+#layers [aria-pressed=true] {background:#12375b;color:white}
+#layers [aria-pressed=true] kbd {color:#102d49;background:#a9e6e1;border-color:transparent}
+#layers #shortcuts {margin-left:auto;background:none}
+#guide {width:min(94%,490px);border:none;border-radius:12px;color:var(--ink);padding:24px}
+#guide::backdrop {background:#122d47a8}
+#guide dt {font:600 14px/1.5 var(--mono)}
+#close-guide {padding:0 16px;background:var(--blue);color:white}
+#resume {color:var(--blue);text-decoration:underline}
+.scene:has(#visual[hidden]),.scene:not(:has(.notes :is(section,#pause):not([hidden]))) {grid-template-columns:minmax(0,1fr)}
+.reference:not(:has(section:not([hidden]))),.notes:not(:has(:is(section,#pause):not([hidden]))) {display:none}
+.scene:has(#visual[hidden]) > * {width:min(100%,900px);justify-self:center}
+#story,#qa,#pause {font:500 clamp(20px,1.85vw,28px)/1.39 system-ui,sans-serif;letter-spacing:-.015em}
+#origin {display:block;color:#006e67;font:600 14px/1.4 var(--mono);letter-spacing:0}
+#spoken {margin:.35em 0 0}
+#question {font-size:1.2em;line-height:1.2}
+#check {margin-top:.65em;border-left:3px solid #098579;padding-left:.8em;color:#075e58;font-size:.85em}
+#story:not([hidden]) + .reference #qa {margin-top:1em;padding-top:1em;border-top:1px solid var(--line)}
+.notes:has(#evidence:not([hidden])) :is(#story,#qa),.notes:has(#story:not([hidden])) #qa {font-size:18px}
+#scope,#year {font:15px/1.45 system-ui,sans-serif;margin:.6em 0}
+#year {color:var(--dim)}
+#sources a {scroll-margin-bottom:90px}
+.slide-nav button {border-radius:6px}
+@media(min-width:901px) {
+  .scene:has(#visual[hidden]) #spoken {font-size:clamp(24px,2.5vw,36px)}
+  .scene:has(#visual[hidden]):has(#evidence:not([hidden])) #spoken {font-size:21px}
+  .scene:has(#evidence:not([hidden])) .notes {font-size:14px}
+  #evidence dt,#evidence dd {padding-block:.35em}
+  .scene:has(#evidence:not([hidden])) {gap:12px 3%;padding-block:10px}
+}
+#sources {flex-wrap:wrap;gap:0 1.2em;font-size:14px;margin-top:6px}
 #sources a {padding-block:6px}
 .slide-nav {position:sticky;bottom:0;z-index:1;background:white;border-top:1px solid var(--line);gap:1.3em;padding:10px 0;font:15px var(--mono)}
 #reset {min-width:48px}
@@ -71,6 +102,9 @@ textarea,select,#feedback-preview {border:1px solid #62747e;padding:10px;min-wid
 .submit-row {gap:12px;flex-wrap:wrap}
 @media(max-width:900px) {
   .shell {max-width:660px}
+  #layers button {padding:0 8px;gap:5px}
+  #layers #shortcuts span {display:none}
+  #layers #shortcuts {min-width:40px}
   .scene,#comments {grid-template-columns:minmax(0,1fr);gap:16px}
   #diagram {max-height:none}
   .notes {font-size:15px}
@@ -89,6 +123,15 @@ textarea,select,#feedback-preview {border:1px solid #62747e;padding:10px;min-wid
   header {font:13px system-ui;gap:10px;min-height:44px}
   .scene {gap:10px;padding:12px 0}
   h1 {font-size:22px}
+  #layers {gap:4px;margin-top:4px}
+  #layers button {flex:1;flex-direction:column;gap:1px;font-size:12px;padding:3px 1px}
+  #layers kbd {font-size:13px;height:20px;width:21px}
+  #layers #shortcuts {flex:0 0 44px}
+  #proof,#origin {font-size:12px;margin-top:3px}
+  #qa {font-size:17px}
+  #guide {padding:16px;font-size:14px}
+  #guide dt {font-size:12px}
+  #story {font-size:21px}
   .notes {font-size:14px}
   #count {max-width:10ch;justify-self:center;line-height:1.4}
   #reset {min-width:39px}
@@ -107,4 +150,19 @@ textarea,select,#feedback-preview {border:1px solid #62747e;padding:10px;min-wid
   .scene {gap:8px;padding-block:10px}
   #sources {gap:0 10px}
   #sources a {padding-block:6px;font-size:12px}
+}
+/* With both reading layers open, share the vertical space across columns. */
+@media(min-width:1100px) {
+  .scene:has(#story:not([hidden])):has(#evidence:not([hidden])) {
+    grid-template-columns:1fr 1fr;column-gap:4%;
+    & .notes {display:contents}
+    & #visual {grid-area:2/1;align-self:end}
+    & #diagram {max-height:41vh}
+    & #story {grid-area:3/1;align-self:start}
+    & #spoken {font-size:17px}
+    & .reference {grid-area:2/2/4/3}
+    & #qa {margin:0;padding:0;border:0}
+    &:has(#visual[hidden]) #story {grid-row:2/4;align-self:center}
+    &:has(#visual[hidden]) .heading {width:100%}
+  }
 }

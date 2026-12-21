@@ -53,6 +53,102 @@ const assert=require("node:assert/strict");
       });
       assert.deepEqual(problems,[],page.url()+" "+problems.join(", "));
     };
+    // Exercise all combinations in the rendered document, including the empty stage.
+    // Gray code changes one layer at a time. Expanded mobile notes scroll normally.
+    const checkCombinations=async()=>{
+      const issues=await page.evaluate(()=>{
+        const failures=[];
+        const press=key=>document.dispatchEvent(new KeyboardEvent("keydown",{key,bubbles:true,cancelable:true}));
+        const rect=id=>document.getElementById(id).getBoundingClientRect();
+        const original=location.hash;
+        const masks=Array.from({length:16},(_,i)=>6^i^(i>>1));
+        let previous=6;
+        for(const mask of masks){
+          if(mask!==previous)press("sdqe"[Math.log2(previous^mask)]);
+          previous=mask;
+          const fail=msg=>failures.push([innerWidth,original,mask,msg]);
+          if(location.hash!==original)fail("URL changed");
+          const nav=rect("next");
+          if(document.documentElement.scrollWidth>innerWidth || nav.bottom>innerHeight+1)fail("overflow");
+          if(rect("pause").width>0 !== (mask===0))fail("empty stage");
+          const visible=["title","proof"];
+          for(const [i,id] of ["story","visual","qa","evidence"].entries()){
+            const button=document.getElementById("toggle-"+"sdqe"[i]);
+            const on=!!(mask&(1<<i));
+            if(button.getAttribute("aria-pressed")!==String(on) ||
+               button.getAttribute("aria-controls")!==id || (rect(id).width>0)!==on)fail(id);
+            if(on)visible.push(id);
+          }
+          const limit=document.querySelector("nav").getBoundingClientRect().top;
+          for(const [i,id] of visible.entries()){
+            const b=rect(id);
+            if((innerWidth===1366 || mask===6 || mask===1 || id==="visual") && b.bottom>limit+1)fail("below nav "+id);
+            for(const other of visible.slice(i+1)){
+              const a=rect(other);
+              if(Math.min(a.right,b.right)>Math.max(a.left,b.left)+1 &&
+                 Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top)+1)fail(id+" overlaps "+other);
+            }
+          }
+        }
+        press("0");
+        return failures;
+      });
+      assert.deepEqual(issues,[]);
+    };
+    const state=()=>page.evaluate(()=>[...document.querySelectorAll("#layers [aria-pressed=true]")].map(b=>b.id.slice(-1)).join(""));
+    assert.equal(await state(),"dq");
+    await page.tap("#toggle-s");
+    await page.tap("#toggle-e");
+    await page.tap("#toggle-q");
+    await page.tap("#toggle-d");
+    assert.equal(await state(),"se");
+    await page.keyboard.press("ArrowRight");
+    await at(17);
+    await page.goBack();
+    await at(16);
+    assert.equal(await state(),"se");
+    await page.goForward();
+    await at(17);
+    await page.keyboard.press("r");
+    await at(16);
+    assert.equal(await state(),"se");
+    await page.locator("#sources a").first().focus();
+    await page.keyboard.press("e");
+    assert.equal(await page.evaluate(()=>document.activeElement.id),"deck");
+    assert.equal(await state(),"s");
+    await page.keyboard.press("s");
+    assert.ok(await page.isVisible("#resume"));
+    await page.tap("#resume");
+    assert.equal(await state(),"dq");
+    await page.tap("#shortcuts");
+    assert.ok(await page.isVisible("#guide"));
+    await page.keyboard.press("s");
+    await page.keyboard.press("ArrowRight");
+    await at(16);
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("#guide",{state:"hidden"});
+    await page.keyboard.press("Shift+?");
+    assert.ok(await page.isVisible("#guide"));
+    await page.keyboard.press("?");
+    await page.waitForSelector("#guide",{state:"hidden"});
+    assert.equal(await state(),"dq");
+    await page.focus("#deck");
+    await page.keyboard.down("s");
+    await page.keyboard.down("s");
+    await page.keyboard.up("s");
+    assert.equal(await state(),"sdq");
+    await page.keyboard.press("0");
+    assert.ok(await page.evaluate(()=>{
+      for(const flags of [{altKey:true},{ctrlKey:true},{metaKey:true},{shiftKey:true},{repeat:true},{isComposing:true}]){
+        for(const key of ["s","e","r","ArrowRight","?"]){
+          if(key==="?" && flags.shiftKey)continue;
+          if(!document.body.dispatchEvent(new KeyboardEvent("keydown",{key,...flags,bubbles:true,cancelable:true})))return false;
+        }
+      }
+      return true;
+    }));
+    await at(16);
+    assert.equal(await state(),"dq");
     assert.ok(await page.getByRole("button",{name:"Next step"}).isVisible());
     assert.ok(await page.isVisible("#diagram"));
     assert.equal(await animations(),0);
@@ -82,6 +178,14 @@ const assert=require("node:assert/strict");
     await at(19);
     await page.tap("#next");
     await page.selectOption("#anchor","transition:s05--s06");
+    for(const id of ["anchor","note","consent","submit"]){
+      await page.focus("#"+id);
+      await page.keyboard.type("sdqe?0rp");
+      assert.equal(await state(),"dq");
+      assert.ok(await page.isHidden("#guide"));
+    }
+    assert.equal(await page.inputValue("#note"),"sdqe?0rp");
+    await page.selectOption("#anchor","transition:s05--s06");
     await page.fill("#note","A private draft & ?");
     await page.keyboard.press("ArrowLeft");
     await check("#s06","Slide 6/8 · Step 1/4");
@@ -91,6 +195,9 @@ const assert=require("node:assert/strict");
     await page.click("#submit");
     const preview=await page.textContent("#feedback-preview");
     assert.equal(JSON.parse(preview).anchor.id,"s05--s06");
+    await page.tap("#toggle-e");
+    await page.tap("#toggle-e");
+    assert.equal(await page.textContent("#feedback-preview"),preview);
     const url=new URL(await page.getAttribute("#github-submit","href"));
     assert.deepEqual([...url.searchParams.keys()],["filename"]);
     assert.match(url.searchParams.get("filename"),/^feedback\/submissions\/[a-f0-9]{24}\.json$/);
@@ -107,6 +214,7 @@ const assert=require("node:assert/strict");
       // Inspect final geometry independently of transient packet / rank positions.
       await page.evaluate(()=>document.getAnimations().forEach(a=>a.finish()));
       await checkLayout();
+      await checkCombinations();
       if(i<31)await page.tap("#next");
     }
     await check("#s08-4","Slide 8/8 · Step 4/4");
@@ -120,11 +228,19 @@ const assert=require("node:assert/strict");
     for(let i=31;i>=0;i--){
       await at(i);
       await checkLayout();
+      await checkCombinations();
       assert.equal(await animations(),0);
       if(i)await page.keyboard.press("ArrowLeft");
     }
     await check("#s01","Slide 1/8 · Step 1/4");
     await page.click("#motion");
+    await page.keyboard.press("d");
+    assert.equal(await animations(),0);
+    assert.ok(await page.isDisabled("#replay"));
+    await page.keyboard.press("d");
+    await page.evaluate(()=>document.getAnimations().forEach(a=>a.finish()));
+    await page.keyboard.press("p");
+    assert.ok(await animations()>0);
     await page.click("#replay");
     assert.ok(await animations()>0);
     await page.emulateMedia({reducedMotion:"reduce"});
@@ -167,11 +283,14 @@ const assert=require("node:assert/strict");
     // A reload forces cold hash parsing instead of a fragment-only navigation.
     await page.setViewportSize({width:390,height:844});
     const titles=new Set();
+    await page.keyboard.press("s");
     for(const [i,{hash}] of urls.entries()){
       await page.goto(base+hash);
       await page.reload();
+      assert.equal(await state(),"dq");
       await at(i);
       await checkLayout();
+      await checkCombinations();
       assert.equal(await animations(),0);
       titles.add(await page.textContent("h1"));
     }
@@ -193,6 +312,6 @@ const assert=require("node:assert/strict");
     await check("#s03","Slide 3/8 · Step 1/4");
     assert.deepEqual(errors,[]);
     assert.deepEqual(external,[]);
-    console.log("PASS file:// · 32 reloads, keyboard + history both ways, motion, 320/390/1366 layouts, local feedback");
+    console.log("PASS file:// · 32 reloads × 16 layer combinations at each width, keyboard + history both ways, motion, 320/390/1366 layouts, local feedback");
   } finally {await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});
