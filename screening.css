@@ -1,0 +1,233 @@
+#stage { display:contents }
+#play { background:var(--blue); color:white; width:92px; min-height:36px }
+#play:hover { background:#173a8a; color:white }
+#play svg { color:inherit; fill:currentColor; width:16px }
+#play span { display:inline }
+@media (max-width:1240px) {
+  .brand span { display:none }
+  header { gap:6px }
+  #scenes { gap:3px }
+}
+@media (max-width:920px) { #scenes b { display:none } }
+@media (max-width:760px) {
+  #scenes b { display:block }
+  #play { width:78px }
+}
+@media (max-width:402px) { .brand { font-size:0 } }
+
+@media screen {
+.watch {
+  --gold:#ffd17b; --sea:#89e6d4; --dim:#adc2cd; --line:#344a57;
+  background:#0e1d28; color:#f4f9fc;
+}
+.watch body {
+  width:min(95%,1680px); min-width:0; min-height:740px;
+  grid-template-rows:50px minmax(0,1fr);
+}
+.watch footer { display:none }
+.watch header { border-color:var(--line) }
+.watch header svg,.watch #full svg,.watch #topic,.watch #next,.watch #replay { color:var(--sea) }
+.watch #scenes a,.watch #scenes b,.watch #status,.watch #gesture,.watch #counter { color:var(--dim) }
+.watch #scenes [aria-current],.watch #scenes [aria-current] b { color:var(--gold); border-color:var(--gold) }
+.watch #play,.watch #next,.watch #prev { border:1px solid var(--line); background:none }
+.watch #play svg { fill:none; color:inherit }
+.watch button:enabled:hover,.watch #scenes a:hover,.watch #camera [aria-pressed=true] { background:#284351; color:white }
+.watch :focus-visible { outline-color:var(--gold) }
+.watch main {
+  grid-template-columns:minmax(0,1fr) minmax(410px,34%);
+  grid-template-rows:76px auto auto 1fr auto 92px;
+  grid-template-areas:"title camera" "board notes" "board inset" "board wire" "caption caption" "bar bar";
+  column-gap:20px;
+}
+.watch section { grid-area:title }
+.watch h1 { font-size:clamp(19px,1.84vw,32px) }
+.watch #camera { grid-area:camera; justify-content:flex-end; gap:4px; font-size:14px }
+.watch #camera button { padding:0 12px; color:var(--dim); min-height:34px }
+.watch #gesture { display:none }
+.watch .paper, .watch .paper:has(#wire-detail:not([hidden])) { display:contents }
+.watch #stage { grid-area:board; contain:size; display:block; position:relative; min-height:0; min-width:0 }
+.watch #canvas { border:none; box-shadow:none }
+.watch #drawing { margin:auto }
+.watch #canvas:has(#spot[hidden]):not(.pan) { display:grid; align-items:center }
+.watch #drawing [data-current] [data-route] { stroke-width:3 }
+.watch #canvas.pan { overflow:auto; touch-action:pan-x pan-y pinch-zoom; cursor:grab }
+.watch #spot {
+  position:absolute; pointer-events:none; border-radius:7px;
+  outline:2px solid #d18416; box-shadow:0 0 0 5px #ffcf7045,0 0 0 2000px #16364720;
+  background:rgba(255,209,102,.08);
+}
+.watch #opening {
+  top:30%; left:8%; width:84%; font-size:clamp(17px,1.45vw,24px); color:var(--ink);
+}
+.watch #opening:not(.corrected) span:first-child { background:#ffe4a3; color:#713906 }
+.watch #opening.corrected span:last-child { background:#adeddc; color:#064b40 }
+.watch figcaption {
+  grid-area:notes; align-self:start; border-color:var(--sea); padding:2px 0 2px 15px; margin:4px 0 14px;
+}
+.watch #annotation { font-size:clamp(19px,1.5vw,25px); text-wrap:pretty }
+.watch #detail { color:#c4d6df; font-size:clamp(15px,1.1vw,19px); line-height:1.4; margin-top:7px }
+.watch #wire-detail, .watch #wire-detail[data-panel=budget] {
+  grid-area:wire; position:static; align-self:start; width:100%; height:auto; padding:.65em .8em;
+  font-size:clamp(14px,1.1vw,17px); gap:.5em; border-radius:8px;
+}
+.watch #wire-detail code { font-size:.94em; line-height:1.22 }
+.watch #caption {
+  grid-area:caption; align-self:center; text-align:center; text-wrap:balance;
+  font-size:clamp(19px,1.56vw,27px); line-height:1.34; font-weight:520;
+  width:min(94%,87ch); margin:0 auto; padding:14px 0; min-height:4em;
+  align-content:center; color:#fff7e5;
+}
+.watch #transport,.watch #controls { grid-area:bar; display:flex; align-items:center; align-self:end; height:65px }
+.watch #transport { flex-wrap:wrap; gap:14px; font-size:14px; position:relative }
+.watch #controls { justify-self:end; gap:6px; z-index:1 }
+.watch #prev,.watch #next { height:40px; width:80px }
+.watch #progress button:after { background:#435c6b }
+.watch #progress .past:after { background:#85baaf }
+.watch #progress [aria-current]:after { background:var(--gold) }
+.watch #toggle { width:42px; height:42px; border-radius:50%; background:var(--gold); color:#132533 }
+.watch #toggle svg { fill:currentColor; stroke-width:3 }
+.watch #clock { font:600 14px ui-monospace,Menlo,monospace; white-space:nowrap }
+.watch #speed,.watch #cc,.watch #transcript {
+  color:inherit; font-weight:600; font-family:inherit; font-size:14px; border:none;
+  border-radius:6px; padding:0 6px; background:#213644; min-height:34px;
+}
+.watch #cc[aria-pressed=true] { color:var(--sea); box-shadow:inset 0 -2px var(--sea) }
+.watch #transcript { display:flex; align-items:center; text-decoration:none }
+.watch #track { position:absolute; bottom:100%; width:100%; height:26px; display:grid; align-items:center }
+.watch #ticks {
+  position:absolute; left:8px; right:8px; height:6px; border-radius:6px; pointer-events:none;
+  background:linear-gradient(to right,var(--gold) var(--elapsed),#526978 var(--elapsed));
+}
+.watch #ticks i { position:absolute; width:2px; height:100%; background:#10212e }
+.watch #ticks .chapter { height:14px; top:-4px; width:3px; border-radius:3px; background:#fff }
+.watch #seek { appearance:none; margin:0; width:100%; height:100%; background:none; position:relative; cursor:pointer }
+.watch #seek::-webkit-slider-thumb { appearance:none; background:var(--gold); width:16px; height:16px; border-radius:50%; box-shadow:0 0 0 2px #112130 }
+.watch #seek::-moz-range-thumb { background:var(--gold); width:16px; height:16px; border-radius:50% }
+
+/* Miniatures use the same page clock as the range input, including while seeking. */
+.watch #inset {
+  grid-area:inset; background:#1b3240; border:1px solid #375361; border-radius:9px; margin-bottom:12px;
+  padding:.75em .9em; font-size:clamp(14px,1.08vw,18px); line-height:1.32; font-variant-numeric:tabular-nums;
+}
+#inset a { display:block; color:var(--gold); font-size:1.13em; font-weight:680; margin-bottom:.55em; text-decoration:none }
+#inset a:hover { text-decoration:underline }
+#inset p { margin-top:.45em }
+#inset [data-beat] { color:#c9dae4 }
+#inset .lit[data-beat] { color:var(--gold) }
+.stores { display:grid; grid-template-columns:repeat(3,1fr); gap:1.15em; text-align:center }
+.stores div { position:relative; border:1px solid #6ba9a7; border-radius:5px; padding:.23em 0 }
+.stores div:first-child { border-style:dashed }
+.stores div+div:before { content:"→"; position:absolute; top:30%; right:100%; width:1.15em }
+.stores div:nth-child(2):before { content:"⇠" }
+.stores b { display:block; color:var(--sea) }
+.stores div.lit,.drill div.lit { border-color:var(--gold); background:#2d4957 }
+.drill div { border-left:3px solid #4e6a75; display:grid; gap:.25em; padding:.55em; margin-top:.4em }
+.drill strong { color:var(--sea) }
+.drill strong:before { content:"↳  " }
+.rates div { display:grid; grid-template-columns:9em 1fr 2em; border:0; padding:.08em 0; gap:.5em; align-items:center }
+.rates i { background:var(--sea); width:var(--fill); height:.66em; border-radius:0 2px 2px 0 }
+.rates div:nth-child(2) i { background:var(--gold) }
+.buffer,.meter { position:relative; isolation:isolate; background:#0c222e; padding:.3em .6em; margin-top:.45em; text-align:center; border-radius:5px }
+.buffer i,.meter i { position:absolute; inset:0 auto 0 0; border-radius:5px; width:var(--buffer); z-index:-1; background:#17675f }
+.meter i { width:var(--spent); background:#674294; z-index:-2 }
+.meter:before { position:absolute; content:""; inset:0 40% 0 0; border-radius:5px 0 0 5px; background:#11685e; z-index:-1 }
+.ruler,.paths,.scale { display:grid; grid-auto-flow:column; text-align:center; font-weight:620 }
+.ruler span { border-top:3px solid var(--sea); padding-top:2px }
+.ruler span:nth-child(even) { border-color:#73aff1 }
+.ruler span:nth-child(4) { border-color:#b798ed }
+.ruler span:last-child { border-color:var(--gold) }
+.scale { grid-template-columns:150fr 450fr 250fr 2500fr 250fr 400fr; height:12px; margin:.45em 0 .6em }
+.scale i { background:var(--sea); border-right:1px solid #0c222e }
+.scale i:nth-child(even) { background:#73aff1 }
+.scale i:nth-child(4) { background:#b798ed }
+.scale i:last-child { background:repeating-linear-gradient(120deg,#ffd17b 0 3px,transparent 3px 6px) }
+.paths div { background:#102735; border-radius:5px; padding:.2em }
+.paths { gap:6px; grid-template-columns:1fr 1.4fr }
+.paths div:after { content:" ↓" }
+@media (min-width:1001px) and (max-height:850px) {
+  .watch #inset,.watch #wire-detail,.watch #wire-detail[data-panel=budget] { font-size:14px; padding:.55em .7em }
+  .watch #detail { font-size:14px; line-height:1.32; margin-top:4px }
+  .watch #annotation { font-size:18px }
+  .watch figcaption { margin:0 0 10px }
+  .watch #wire-detail,.watch #wire-detail[data-panel=budget] { gap:.3em }
+}
+@media (max-width:1100px) {
+  .watch #controls button span { display:none }
+  .watch #prev,.watch #next { width:42px }
+}
+@media (max-width:1000px) {
+  .watch body { width:min(96%,780px); min-height:0; height:100dvh; grid-template-rows:44px minmax(0,1fr) }
+  .watch main:has(#wire-detail) {
+    grid-template-columns:minmax(0,1fr); grid-template-rows:max-content 38px minmax(185px,1fr) max-content max-content 82px max-content max-content;
+    grid-template-areas:"title" "camera" "board" "inset" "caption" "bar" "wire" "notes";
+    min-height:0; padding-bottom:10px;
+  }
+  .watch #camera { justify-content:space-between }
+  .watch #gesture { display:block }
+  .watch h1 { font-size:20px }
+  .watch section { margin-top:8px }
+  .watch #stage { min-height:180px }
+  .watch #spot { border-radius:5px }
+  .watch #opening { top:max(82px,26%); left:5%; width:90%; font-size:15px; line-height:1.3 }
+  .watch #inset { margin:7px 0 0; padding:.55em .7em; font-size:14px }
+  .watch #wire-detail,.watch #wire-detail[data-panel=budget] { font-size:14px }
+  .watch figcaption { margin:12px 0 0; padding:0 0 0 10px }
+  .watch #annotation { font-size:18px }
+  .watch #detail { font-size:14px; margin-top:4px }
+  .watch #caption { font-size:18px; min-height:0; width:100%; padding:9px 2px; line-height:1.28 }
+  .watch #transport,.watch #controls { height:55px }
+  .watch #transport { gap:6px }
+  .watch #controls { gap:2px }
+}
+@media (max-width:760px) {
+  .watch .brand,.watch #sources svg,.watch #counter,.watch #progress,.watch h1 { display:none }
+  .watch header { flex-wrap:nowrap; gap:3px; font-size:13px }
+  .watch #scenes { width:auto; flex:1; order:0 }
+  .watch #scenes a { min-width:23px }
+  .watch #sources a { padding:0 5px }
+  .watch #play { width:auto; padding:0 7px; min-height:32px }
+  .watch #play svg { display:none }
+  .watch #full { width:30px }
+  .watch #topic { margin:0 }
+  .watch .heading { align-items:center }
+  .watch #camera { font-size:12px; gap:0 }
+  .watch #camera button { padding:0 8px; min-height:30px }
+  .watch main:has(#wire-detail) { grid-template-rows:max-content 35px minmax(var(--board,130px),1fr) max-content max-content 74px max-content max-content }
+  .watch main:has(#opening:not([hidden])) { --board:220px }
+  .watch #stage { min-height:0 }
+  .watch #caption { margin:0; padding:8px 1px; min-height:max-content; font-size:16px; text-wrap:pretty }
+  .watch #inset { font-size:13px }
+  .watch #inset a { margin-bottom:.35em }
+  .watch #transport { gap:5px }
+  .watch #controls,.watch #transport { height:48px }
+  .watch #transport #toggle { min-height:34px; width:34px; height:34px }
+  .watch #clock { font-size:11px }
+  .watch #speed,.watch #cc,.watch #transcript { font-size:12px; padding:0 3px; min-height:32px }
+  .watch #prev,.watch #next,.watch #replay { border:0; width:32px }
+  .watch #wire-detail,.watch #wire-detail[data-panel=budget] { padding:.5em .55em; gap:.3em; font-size:13px }
+  .watch #wire-detail code { font-size:12px; line-height:1.2 }
+}
+@media (max-width:400px) {
+  .watch #transport { gap:3px }
+  .watch #clock { letter-spacing:-.5px }
+  .watch #controls { gap:0 }
+  .watch #prev,.watch #next,.watch #replay { width:28px }
+  .watch #caption { font-size:15px }
+  .watch #inset { padding:.5em; font-size:12.5px }
+  .watch #inset a { font-size:14px }
+  .watch #transcript { font-size:11px; padding:0 2px }
+}
+@media (max-width:355px) {
+  .watch #transcript { font-size:0; min-width:20px }
+  .watch #transcript:after { content:"↓"; font-size:16px }
+  .watch .drill div { padding:.3em; margin-top:.2em; gap:.12em }
+}
+@media (max-height:640px) and (max-width:760px) {
+  .watch main:has(.drill) { --board:95px }
+  .watch .drill div { padding:2px 5px; gap:0; margin-top:3px }
+  .watch .drill { line-height:1.2 }
+}
+}
+@media print {
+  #spot,#inset,#transport,#caption { display:none!important }
+}

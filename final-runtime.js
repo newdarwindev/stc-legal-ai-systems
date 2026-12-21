@@ -138,52 +138,18 @@ total = 1800 / 2000`,
   const scenes = el("scenes");
   let act = 0, step = 0, current = 0, view = 0, mode = "focus";
   const views = groups.map(group=>JSON.parse(group.dataset.views));
-  // Opt-in pacing in seconds. Each pair of acts takes 3, 4 and 3 minutes respectively.
-  const seconds = [34,32,26, 28,32,28, 28,26,28,40, 32,30,26,30, 34,32,24, 22,22,46];
-  const play = el("play");
-  let timer, deadline, remaining;
-  function pause() {
-    if (timer) remaining = Math.max(0,deadline-performance.now());
-    clearTimeout(timer);
-    timer = null;
-    play.setAttribute("aria-label","Play");
-    play.title = "Play timed walkthrough (10 minutes)";
-    play.querySelector("span").textContent = "Play";
-    play.querySelector("path").setAttribute("d","M6 4v16l13-8Z");
-  }
-  function schedule() {
-    const delay = remaining ?? seconds[current-1]*1000;
-    deadline = performance.now()+delay;
-    timer = setTimeout(()=>{
-      if (current===groups.length) {
-        pause();
-        remaining = null;
-        return;
-      }
-      timer = null;
-      forward();
-      schedule();
-    },delay);
-  }
-  play.hidden = false;
-  play.onclick = () => {
-    if (timer) return pause();
-    if (current===groups.length && remaining==null) go(0);
-    play.setAttribute("aria-label","Pause");
-    play.title = "Pause timed walkthrough";
-    play.querySelector("span").textContent = "Pause";
-    play.querySelector("path").setAttribute("d","M8 5v14M16 5v14");
-    schedule();
-  };
-  document.addEventListener("visibilitychange",()=>{ if (document.hidden) pause() });
-  window.addEventListener("pagehide",pause);
+  const watch = createScreening({acts, hash, el, reduced, camera, renderStep(a,s) {
+    act=a;
+    step=s;
+    render(false);
+  }});
 
   scenes.innerHTML = acts.map(([id,name],i) =>
     `<a href="#${id}/1" aria-label="Act ${i+1} · ${name}"><b>${pad(i+1)}</b><span>${name}</span></a>`).join("");
 
   // Only the viewport scrolls. Even in Focus the SVG retains its viewBox.
   function camera() {
-    const small = narrow.matches;
+    const small = narrow.matches || watch.active;
     const stops = views[current-1];
     el("focus").textContent = stops.length>1 ? `Focus ${view+1}/${stops.length}` : "Focus";
     el("focus").title = stops.length>1 ? "Cycle through this step’s details" : "Center on this step";
@@ -192,6 +158,10 @@ total = 1800 / 2000`,
     canvas.classList.toggle("pan",small && mode === "pan");
     for (const id of ["focus","fit","pan"]) el(id).setAttribute("aria-pressed",id===mode);
     el("gesture").textContent = mode==="pan" ? "Drag to explore" : mode==="fit" ? "Tap to zoom" : "Swipe to step";
+    if (watch.active) {
+      watch.frame(mode,view);
+      return;
+    }
     if (fit) {
       svg.style.width = svg.style.height = "100%";
       canvas.scrollTo(0,0);
@@ -205,12 +175,14 @@ total = 1800 / 2000`,
     canvas.scrollTo(x*scale-canvas.clientWidth/2, y*scale-canvas.clientHeight/2);
   }
   for (const id of ["focus","fit","pan"]) el(id).onclick = () => {
+    watch.takeCamera();
     if (id==="focus") view=mode==="focus" ? (view+1)%views[current-1].length : 0;
     mode=id;
     camera();
   };
   canvas.onclick = e => {
-    if (!narrow.matches || mode!=="fit") return;
+    if (mode!=="fit" || (!narrow.matches && !watch.active)) return;
+    watch.takeCamera();
     const p = new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
     mode="pan";
     camera();
@@ -232,10 +204,7 @@ total = 1800 / 2000`,
     svg.getAnimations({subtree:true}).forEach(animation=>animation.cancel());
   }
   function pulse(replay) {
-    if (replay) {
-      pause();
-      remaining = null;
-    }
+    if (watch.active) return watch.replay();
     stopInk();
     if (reduced.matches) return;
     const latest=groups[current-1];
@@ -261,11 +230,10 @@ total = 1800 / 2000`,
     view=0;
     if (mode==="pan") mode="focus";
     camera();
-    if (move && n>prior) pulse(false);
+    if (watch.active) watch.traceRoutes();
+    else if (move && n>prior) pulse(false);
   }
   function render(move) {
-    if (timer) pause();
-    remaining = null;
     const [id,label,title,steps] = acts[act];
     const [n,note,detail] = steps[step];
     document.querySelector("h1").textContent = title;
@@ -302,16 +270,21 @@ total = 1800 / 2000`,
     });
     el("controls").hidden = false;
     el("prev").disabled = n===1;
-    el("next").firstElementChild.textContent = n===groups.length ? "Restart" : "Next";
+    const nextLabel = n===groups.length ? "Restart" : "Next";
+    el("next").firstElementChild.textContent = nextLabel;
+    el("next").setAttribute("aria-label",nextLabel);
+    watch.sync(n);
     reveal(n,move);
   }
   function go(a,s=0) {
+    watch.pause();
     act = a;
     step = s;
-    if (location.hash !== hash(a,s)) history.pushState(null,"",hash(a,s));
+    watch.navigate(hash(a,s));
     render(true);
   }
-  function restore() {
+  function restore(event) {
+    if (!watch.restore(event)) return;
     const [id,n] = location.hash.slice(1).split("/");
     act = Math.max(0,acts.findIndex(a=>a[0]===id));
     step = +n>0 && Number.isInteger(+n) && +n<=acts[act][3].length ? +n-1 : 0;
@@ -340,7 +313,9 @@ total = 1800 / 2000`,
   full.onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
   document.onfullscreenchange = () => full.setAttribute("aria-pressed", !!document.fullscreenElement);
   addEventListener("keydown", e => {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.target.matches("select")) return;
+    if (e.target.matches("input") && /^(Arrow|Page|Home|End)/.test(e.key)) return;
+    if (watch.key(e)) return;
     if (["ArrowRight","PageDown"].includes(e.key)) forward();
     else if (["ArrowLeft","PageUp"].includes(e.key)) back();
     else if (e.key === "Home") go(0);
@@ -361,6 +336,7 @@ total = 1800 / 2000`,
     start = null;
     if (Math.abs(dx)>50 && Math.abs(dx)>Math.abs(dy)*1.5) dx<0 ? forward() : back();
   });
+  addEventListener("popstate",restore);
   addEventListener("hashchange",restore);
   restore();
 })();
