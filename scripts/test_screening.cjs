@@ -1,0 +1,240 @@
+// Run with Node, playwright-core and installed Chromium. No server or network.
+const { chromium } = require("playwright-core");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const fs = require("node:fs");
+const {pathToFileURL} = require("node:url");
+const root = path.resolve(__dirname,"..");
+const site = "http://localhost/stc-legal-ai-systems/";
+const board = site+"final.html";
+const watch = board+"?view=watch";
+const fragments = ["topology","failure","intake","evidence","budgets","eval"]
+  .flatMap(id=>Array.from({length:["intake","evidence"].includes(id)?4:3},(_,i)=>"#"+id+"/"+(i+1)));
+const starts = [0,15,27,40,56,78,90,104,119,135,153,167,181,195,210,228,245,258,271,283,300];
+const insets = {
+  4:["archive-article.html#cloud-title", /Redis.*Ephemeral.*Postgres.*Durable.*S3.*Versioned.*1M docs × 10 pages × 2 passages/s],
+  5:["final-retrospective.html#failure", /API removed.*ALB.*key.*p95.*duplicate.*Writer failover.*reconcile.*First write.*first reclaimed job.*One AZ.*egress.*slots.*quota.*Throttles.*wait.*backlog age/s],
+  10:["archive-article.html#pools-title",/OCR.*80.*Extraction model.*40.*DB.*90.*60 in.*40 at the bottleneck.*20 pages.*600-page.*30 min/s],
+  15:["final-retrospective.html#budgets",/150.*450.*250.*2,500.*250.*400.*3,600.*4 s.*planned, not measured p95s.*per slice independently/s],
+  16:["archive-article.html#quota-title",/Draft.*1,200.*Conflict check only.*600.*2,000.*skipped without headroom, time or a slot/s]
+};
+
+function inspect({n,watching}) {
+  const get=id=>document.getElementById(id);
+  const rect=id=>get(id).getBoundingClientRect();
+  const check=(v,msg)=>{if(!v) throw Error(innerWidth+" "+location.href+" "+msg)};
+  const svg=get("drawing");
+  check(svg.getAttribute("viewBox")==="0 0 1260 536" && svg.childElementCount===n,"drawing");
+  window.seen ||= [];
+  Array.from(svg.children).forEach((g,i)=>{
+    window.seen[i] ||= [g,g.innerHTML];
+    check(window.seen[i][0]===g && window.seen[i][1]===g.innerHTML,"replaced ink");
+    check(+g.dataset.cue===i+1 && g.hasAttribute("data-current")===(i===n-1),"prefix");
+  });
+  check(document.documentElement.scrollWidth<=innerWidth,"horizontal scroll");
+  check(get("transport").hidden!==watching,"mode");
+  check(rect("canvas").height>=92 && rect("annotation").width>0,"board size");
+  check(get("wire-detail").hidden===!(n===4 || n>=7 && n<=17),"strip");
+  if (!watching) return;
+  const c=rect("canvas"), s=rect("spot");
+  check(s.width>70 && s.left>=c.left-1 && s.right<=c.right+1 && s.top>=c.top-1 && s.bottom<=c.bottom+1,
+    "missed target "+JSON.stringify([s,c]));
+  check(rect("caption").height>15 && rect("caption").bottom<=innerHeight,"caption outside frame");
+  check(rect("toggle").bottom<=innerHeight+1,"transport below fold "+rect("toggle").bottom);
+  const regions=["canvas","inset","wire-detail","caption","annotation","detail","track","toggle","clock","speed","cc","transcript","prev","next","replay"];
+  for (const [i,id] of regions.entries()) {
+    const a=rect(id);
+    if(!a.width) continue;
+    if(innerWidth>=1366) check(a.bottom<=innerHeight+1,id+" overflow");
+    for(const other of regions.slice(i+1)) {
+      const b=rect(other);
+      check(!b.width || a.right<=b.left+1 || a.left>=b.right-1 || a.bottom<=b.top+1 || a.top>=b.bottom-1,
+        id+" overlaps "+other);
+    }
+  }
+  const link=get("inset").querySelector("a");
+  return {caption:get("caption").textContent, text:get("inset").innerText, link:link?.getAttribute("href")};
+}
+
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME || undefined,
+    args:process.env.CHROME_SINGLE_PROCESS ? ["--single-process","--no-zygote","--disable-gpu"] : []});
+  try {
+    const p=await browser.newPage();
+    p.setDefaultTimeout(3000);
+    const errors=[];
+    p.on("pageerror",e=>errors.push(e.message));
+    await p.route("**/*",r=>{
+      const url=r.request().url();
+      if(url.startsWith("file:")) return r.continue();
+      if(!url.startsWith(site)) {errors.push(url);return r.abort()}
+      return r.fulfill({path:path.join(root,new URL(url).pathname.slice(new URL(site).pathname.length))});
+    });
+    const key=k=>p.keyboard.press(k);
+    const click=id=>p.locator("#"+id).click();
+    const seconds=async()=>Number(await p.locator("#seek").inputValue());
+    const paused=async()=>assert.notEqual(await p.locator("#toggle").getAttribute("aria-label"),"Pause");
+    const seek=async t=>p.locator("#seek").evaluate((input,value)=>{
+      input.value=value;
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+    },t);
+    const at=async i=>{
+      assert.equal(new URL(p.url()).hash,fragments[i]);
+      assert.equal(await p.locator("#drawing > g").count(),i+1);
+    };
+    const captions=new Set();
+    for (const [width,height] of [[320,568],[390,844],[1366,768]]) {
+      await p.setViewportSize({width,height});
+      await p.goto(site+"index.html");
+      await p.waitForURL(board);
+      await p.locator("#play").waitFor();
+      for(let i=0;i<20;i++) {
+        if(i) {await key("ArrowRight");await at(i)}
+        await p.evaluate(inspect,{n:i+1,watching:false});
+      }
+      await key("Home");
+      await click("play");
+      assert.equal(p.url(),watch+fragments[0]);
+      await click("toggle");
+      await paused();
+      for(let i=0;i<20;i++) {
+        if(i) await key("ArrowRight");
+        await at(i);
+        const n=i+1;
+        const view=await p.evaluate(inspect,{n,watching:true});
+        captions.add(view.caption);
+        // Inspect the later callouts as well as the cold entry frame.
+        for (const f of [.42,.62,.92]) {
+          await seek(starts[i]+f*(starts[n]-starts[i]));
+          await p.evaluate(inspect,{n,watching:true});
+        }
+        assert.equal(view.link,insets[n]?.[0]);
+        if(insets[n]) {
+          assert.match(view.text,insets[n][1]);
+          const [file,id]=view.link.split("#");
+          assert.ok(fs.readFileSync(path.join(root,file),"utf8").includes('id="'+id+'"'));
+        }
+      }
+      await key("ArrowLeft");
+      await at(18);
+      // Drag through multiple native steps. A single Back must undo the drag.
+      await click("toggle");
+      const slider=await p.locator("#seek").boundingBox();
+      const x=t=>slider.x+8+(slider.width-16)*t/300, y=slider.y+slider.height/2;
+      await p.mouse.move(x(271),y);
+      await p.mouse.down();
+      await p.mouse.move(x(90),y,{steps:10});
+      await p.mouse.up();
+      await paused();
+      await at(6);
+      assert.equal(await seconds(),90);
+      await p.goBack();await at(18);await paused();
+      await p.goForward();await at(6);await paused();
+      await p.goBack();await at(18);
+      await click("fit");
+      assert.ok(await p.evaluate(()=>document.querySelector("#drawing").clientWidth<=document.querySelector("#canvas").clientWidth+1));
+      await click("pan");
+      assert.ok(await p.locator("#canvas.pan").count());
+      await click("focus");
+      await click("play");
+      assert.equal(p.url(),board+fragments[18]);
+      await paused();
+      console.log(width+"×"+height+" retained manual + guided frames passed");
+    }
+    assert.equal(captions.size,20);
+    await p.goto(watch);
+    await paused();
+    await at(0);
+    await p.goto(watch+fragments[3]);
+    await paused();
+    assert.equal(await seconds(),40);
+    const vtt=decodeURIComponent((await p.locator("#transcript").getAttribute("href")).split(",")[1]);
+    const [download]=await Promise.all([p.waitForEvent("download"),click("transcript")]);
+    assert.equal(download.suggestedFilename(),"page-8.vtt");
+    assert.equal(fs.readFileSync(await download.path(),"utf8"),vtt);
+    assert.ok(vtt.startsWith("WEBVTT\n\n"));
+    assert.equal(vtt.match(/ --> /g).length,20);
+    for (const caption of captions) assert.ok(vtt.includes(caption));
+    assert.equal(await p.locator("#ticks .chapter").count(),5);
+    await click("cc");
+    assert.ok(await p.locator("#caption").isHidden());
+    await click("cc");
+    for (let i=0;i<20;i++) {
+      await seek(starts[i]);
+      await at(i);
+      await paused();
+    }
+    await seek(210);
+    await p.goBack(); await at(19); await paused();
+    await p.goForward(); await at(14); await paused();
+    for(const [i,start] of [0,3,6,10,14,17].entries()) {
+      await key(String(i+1));await at(start);
+    }
+    await key("2");await at(3);
+    await key("ArrowRight"); await at(4);
+    await key("Shift+R"); await at(3);
+    await key("r");
+    await p.waitForTimeout(250);
+    assert.ok(await seconds()>40);
+    await p.locator("#cc").blur();
+    await key("Space");
+    await paused();
+    if(await p.locator("#full").isVisible()) {
+      await click("full");
+      await p.waitForFunction(()=>!!document.fullscreenElement);
+      await click("full");
+      await p.waitForFunction(()=>!document.fullscreenElement);
+      console.log("Fullscreen enter/exit passed");
+    }
+    await p.emulateMedia({reducedMotion:"reduce"});
+    await p.goto(watch+fragments[15]);
+    await paused();
+    const crop=()=>p.locator("#canvas").evaluate(c=>[c.scrollLeft,c.scrollTop]);
+    const before=await crop();
+    await p.locator("#speed").selectOption("2");
+    await seek(235.4);
+    assert.equal(await p.locator("#charge").innerText(),"1,200");
+    await click("toggle");
+    await p.waitForTimeout(430);
+    await click("toggle");
+    assert.equal(await p.locator("#charge").innerText(),"1,800");
+    assert.deepEqual(await crop(),before);
+    const t=await seconds();
+    assert.ok(t>236 && t<238);
+    await p.waitForTimeout(220);
+    assert.equal(await seconds(),t);
+    await click("toggle");
+    await p.evaluate(()=>{
+      Object.defineProperty(document,"hidden",{value:true,configurable:true});
+      document.dispatchEvent(new Event("visibilitychange"));
+      delete document.hidden;
+    });
+    await paused();
+    await p.emulateMedia({reducedMotion:"no-preference"});
+    await p.goto(watch+fragments[0]);
+    await p.reload();
+    await p.clock.install();
+    await click("toggle");
+    // Run the real animation-frame loop, advancing virtual browser time.
+    for(let i=0;i<20;i++) {
+      await at(i);
+      const n=i+1;
+      if(insets[n]) {
+        const lit=()=>p.locator("#inset .lit").textContent();
+        const initial=await lit();
+        await p.clock.fastForward((starts[n]-starts[i])*800);
+        assert.notEqual(await lit(),initial);
+        await p.clock.fastForward((starts[n]-starts[i])*200+10);
+      } else await p.clock.fastForward((starts[n]-starts[i])*1000+10);
+    }
+    await paused();
+    assert.equal(await seconds(),300);
+    await at(19);
+    await click("toggle");await at(0);
+    await click("play");await paused();
+    await p.goto(pathToFileURL(path.join(root,"final.html")).href+"?view=watch#failure/2");
+    await paused();await at(4);
+    assert.deepEqual(errors,[]);
+    console.log("Playback, examples, VTT, seek, history, keyboard, reduced motion and file entry passed");
+  } finally {await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

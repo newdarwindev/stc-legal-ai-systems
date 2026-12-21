@@ -54,3 +54,9 @@ python3 -B scripts/collect_feedback.py --check
 
 - [Final whiteboard](final.html): 20 retained-SVG reveals (6 deployment, 8 process/evidence, 6 budget/eval).
 - [Final written case study](final-retrospective.html). The earlier process and cloud boards and their deep links remain intact.
+
+[Watch the guided diagram](final.html?view=watch) opens paused with captions on. On the manual board, **Watch** starts at the current step. The five-minute sequence gives 1:30 to deployment and recovery, 2:00 to intake and evidence, and 1:30 to budgets and evaluation. Link to any step by keeping its hash, for example [the failure drill](final.html?view=watch#failure/2).
+
+Space plays or pauses and C toggles captions. Drag the timeline to seek and pause. The six act links, arrow keys, R and Shift+R still work. Use **VTT ↓** to download the 20 timed captions. The diagram runs locally without audio or a media file.
+
+Run `node scripts/test_screening.cjs` with the Chromium setup above to check both modes.
