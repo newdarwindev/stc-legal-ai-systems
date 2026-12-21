@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Operating and evaluating STC Legal AI · Presentation</title>
+  <link rel="stylesheet" href="presentation.css">
+  <script defer src="presentation.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M2 6h18l7 7v18H2z" fill="#192e47"/>
+      <path d="M6 1h18l7 7v19H6z" stroke="white" fill="#2455d4"/>
+      <path d="M23 1v8h8M11 14h14m-14 5h9" fill="none" stroke="white" stroke-width="2"/>
+    </svg>
+    Operating and evaluating STC Legal AI
+  </div>
+  <button id="menu" aria-label="Scenes" aria-expanded="false" aria-controls="scenes">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5"/></svg>
+    <span>Scenes</span>
+  </button>
+  <nav id="scenes" aria-label="Scenes" hidden></nav>
+  <button id="full" title="Full screen" aria-label="Full screen" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+  </button>
+</header>
+<noscript>Enable JavaScript for the presentation or <a href="retrospective.html">read the article</a>.</noscript>
+<main>
+  <div id="topic"></div>
+  <h1></h1>
+  <figure>
+    <div id="canvas">
+      <svg id="drawing" role="img" aria-labelledby="diagram-title" aria-describedby="diagram-labels detail"></svg>
+    </div>
+    <figcaption>
+      <div>
+        <h2 id="annotation"></h2>
+        <p id="detail"></p>
+      </div>
+      <div id="sources"></div>
+    </figcaption>
+  </figure>
+  <div id="controls">
+    <button id="replay" aria-label="Replay step" title="Replay step (R)" aria-keyshortcuts="R">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8.5 8.5 0 1 1 .7 6M4 4v6h6"/></svg><span>Replay</span>
+    </button>
+    <div id="progress" role="group" aria-label="Steps in this scene"></div>
+    <span id="counter"></span>
+    <button id="prev" aria-label="Previous step" aria-keyshortcuts="ArrowLeft PageUp">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg><span>Back</span>
+    </button>
+    <button id="next" aria-keyshortcuts="ArrowRight PageDown"><span>Next</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+    </button>
+  </div>
+  <div id="announce" role="status" aria-atomic="true"></div>
+</main>
+<footer>
+  <a href="retrospective.html">Written article</a>
+  <a href="index.html">Prior board</a>
+  <span><kbd>←</kbd> <kbd>→</kbd> Step &nbsp; <kbd>1</kbd>–<kbd>7</kbd> Scene &nbsp; <kbd>R</kbd> Replay</span>
+</footer>
+</body>
+</html>
