@@ -41,3 +41,152 @@ a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px }
   footer, .byline { font-size: 9pt }
   nav { display: none }
 }
+
+/* Marginal notes move beneath the drawing when the column narrows. */
+.example {
+  --ink: #172c45;
+  --blue: #204fc0;
+  --green: #086958;
+  --amber: #954707;
+  --line: #cad6d3;
+  margin: 1.8em 0;
+  padding: 1em 0;
+  border-block: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: 1.5fr minmax(16rem, 1fr);
+  gap: 1.35rem;
+  align-items: center;
+  color: var(--ink);
+  break-inside: avoid;
+}
+.example figcaption {
+  font: .92rem/1.45 system-ui, sans-serif;
+  color: #42554f;
+  text-wrap: pretty;
+}
+.example strong {
+  display: block;
+  color: #17221e;
+  font: bold 1.14rem/1.2 Georgia, serif;
+  letter-spacing: -.02em;
+  margin: .35em 0;
+}
+.example .credit {
+  display: block;
+  color: var(--green);
+  font: 600 .75rem/1.4 ui-monospace, Menlo, monospace;
+}
+.example svg {
+  display: block;
+  width: 100%;
+  max-width: 27rem;
+  margin: auto;
+  font: 550 14.5px system-ui, sans-serif;
+  fill: var(--ink);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.example .paper { fill: white; stroke: #92a9aa }
+.example .wash { fill: #e0f4ee; stroke: #6baa9e }
+.example .rule { fill: none; stroke: #a7b9be }
+.example .center { text-anchor: middle }
+.example .end { text-anchor: end }
+.example .script, .example .names { font: italic 17px Georgia, serif }
+.example .names { font-size: 20px }
+.example .small { fill: #4b6272; font-size: 13px }
+.example .green, .example .names .b { fill: var(--green) }
+.example .amber { fill: var(--amber) }
+.example .blue { fill: var(--blue) }
+.example :is(.trace, .command, .warning) {
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 1.8;
+  stroke-dasharray: 1;
+}
+.example .command { stroke: var(--blue); stroke-dasharray: 5 5 }
+.example .tip { stroke: var(--blue); fill: none; stroke-width: 1.8 }
+.example .warning { stroke: var(--amber); stroke-width: 2.1 }
+.example .field { fill: #def4ec; stroke: var(--green); stroke-width: 1.8 }
+.example .window { fill: #204fc00a; stroke: var(--blue); stroke-width: 1.8 }
+
+/* The still is independent of the last interactive step, including in print. */
+.example [data-at]:not([data-at~="s"]) { opacity: 0 }
+.example .names .a { transform: translateX(-24px) }
+.example .names .b { transform: translateX(-91px) }
+.example .names .c { transform: translateX(-160px) }
+.example .original { transform: translateY(-80px) }
+.example .mention { transform: translateY(40px) }
+
+@media screen {
+  .example[data-step] .summary { display: none }
+  .example[data-step] [data-at] { opacity: 0 }
+  .example[data-step] [data-at].on { opacity: 1 }
+  .example:is([data-step="1"],[data-step="2"]) :is(.names text, .passage) { transform: none }
+  .example[data-step="1"] .sheet-A { transform: translate(10px,40px) }
+  .example[data-step="1"] .sheet-B { transform: translate(100px,40px) }
+  .example[data-step="1"] .sheet-C { transform: translate(190px,40px) }
+  .example[data-step]:not([data-step="4"]) .scan { transform: translate(27px,10px) }
+  .example:is([data-step="1"],[data-step="2"]) .window { transform: translateY(34px) }
+  .example[data-step="1"] .field { fill: #ffecd5; stroke: var(--amber) }
+
+  .example ol:not([hidden]) { display: grid; margin: 0; padding: 0; list-style: none }
+  .example li { grid-area: 1/1; visibility: hidden }
+  .example li.current { visibility: visible }
+  .example .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .example :is(.controls, .lever) {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+    margin-top: .65rem;
+  }
+  .example button {
+    background: transparent;
+    color: var(--blue);
+    border: 1px solid transparent;
+    border-radius: 6px;
+    cursor: pointer;
+    padding: 0 .35rem;
+    min-height: 38px;
+    font: 550 .84rem system-ui, sans-serif;
+  }
+  .example .controls button:first-child {
+    min-width: 4.15rem;
+    border-color: #b6cac6;
+    color: var(--green);
+    margin-right: auto;
+  }
+  .example button:disabled { color: #6b7877; cursor: default }
+  .example button:hover:enabled { background: #e6f1ee }
+  .example button:focus-visible { outline: 3px solid #b15b06; outline-offset: 1px }
+  .example .controls span { white-space: nowrap; font: .76rem ui-monospace, Menlo, monospace }
+  .example .lever { flex-wrap: wrap; font-size: .82rem }
+  .example .lever span { width: 100% }
+  .example .lever button { flex: 1; border-color: #c7d4e8 }
+  .example .lever button[aria-pressed="true"] { background: #e5ecfc; border-color: var(--blue) }
+}
+@media screen and (max-width: 43rem) {
+  .example { grid-template-columns: 100%; gap: .8rem }
+  .example figcaption { max-width: 27rem; margin: auto; width: 100% }
+  .example button { min-height: 42px }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .example.moving [data-at] { transition: opacity .24s ease }
+  .example.moving :is(.names text, .window, .scan, [class^="sheet-"], .passage) {
+    transition: transform .55s cubic-bezier(.3,.05,.2,1);
+  }
+  .example.moving .field { transition: fill .35s, stroke .35s }
+  .example.moving .on :is(.trace,.warning) { animation: draw-line .65s ease-out }
+  .example.moving .on :is(.command,.tip) { animation: send .65s ease-out }
+  @keyframes send { from { clip-path: inset(0 100% 0 0) } to { clip-path: inset(0) } }
+  @keyframes draw-line { from { stroke-dashoffset: 1 } }
+}
+@media print {
+  .example { margin: 1em 0; padding: .6em 0; grid-template-columns: 1.45fr 1fr; gap: 1rem }
+  .example figcaption { font-size: 9pt }
+  .example .credit { font-size: 8pt }
+  .example strong { font-size: 11pt }
+  .example :is(.controls,.lever,.spoken,ol), .example [data-at]:not([data-at~="s"]) { display: none }
+}
+@media print and (max-width: 32rem) {
+  .example { grid-template-columns: 100% }
+}

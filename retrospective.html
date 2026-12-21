@@ -6,6 +6,7 @@
   <meta name="author" content="Stefan Novak">
   <title>From 10,000 pages of evidence to a working draft · STC Legal AI</title>
   <link rel="stylesheet" href="retrospective.css">
+  <script defer src="retrospective.js"></script>
 </head>
 <body>
 <main>
@@ -30,6 +31,46 @@
 
     <p>I split the material by document and processed it page by page, using OpenCV to prepare the images and PaddleOCR for optical character recognition. The OCR made mistakes in names and dates. I also had to contend with duplicates and pages out of order, problems that could change the meaning of text that had come through intact.</p>
 
+    <figure class="example" data-example="layout" aria-labelledby="layout-title">
+      <svg viewBox="0 0 316 156" role="img" aria-label="A, B and C stand for names in the columns Gave, Recorded and Mentioned.">
+        <path class="paper" d="M9 8H290L307 25V150H9Z"/>
+        <path class="rule" d="M290 8V25H307M9 39H307"/>
+        <text class="script" x="23" y="30">Statement</text>
+        <path class="rule" d="M119 24H177M186 24H232"/>
+        <g data-at="1 2">
+          <path class="rule" d="M103 39V110M207 39V110M9 73H307M9 110H307"/>
+          <rect class="wash" x="104" y="40" width="102" height="69"/>
+          <path class="trace" pathLength="1" d="M155 65V82"/>
+        </g>
+        <g class="center">
+          <text x="56" y="61">Gave</text><text x="155" y="61">Recorded</text><text x="256" y="61">Mentioned</text>
+          <g class="names">
+            <text class="a" x="56" y="100">A</text><text class="b" x="155" y="100">B</text><text class="c" x="256" y="100">C</text>
+          </g>
+          <g data-at="1"><text class="green" x="155" y="135">B recorded it.</text></g>
+          <g data-at="2">
+            <path class="command" d="M24 68H288M24 105H288"/>
+            <path class="tip" d="M288 68l-5 -4m5 4l-5 4M288 105l-5 -4m5 4l-5 4"/>
+            <text class="blue" x="155" y="135">OCR reading order</text>
+          </g>
+          <g data-at="3 s">
+            <path class="warning" pathLength="1" d="M54 106q10 -4 20 -1M64 109v9"/>
+            <text class="amber" x="64" y="136">B’s role?</text>
+          </g>
+        </g>
+      </svg>
+      <figcaption>
+        <span class="credit">Fig. 01 · Hypothetical example</span>
+        <strong id="layout-title">Whose statement?</strong>
+        <span class="summary">OCR can preserve all three names. Without the columns, nothing ties B to “Recorded.”</span>
+        <ol hidden>
+          <li>On the page, B sits directly under “Recorded.” A gave the statement.</li>
+          <li>Read across the headings first and the names second. Every letter survives.</li>
+          <li>Without the columns, the transcript no longer says which role belongs to B.</li>
+        </ol>
+      </figcaption>
+    </figure>
+
     <p>A page break is an awkward place to divide up a record. A heading can govern several pages, and a signature at the end can help explain the text that precedes it. Yet the page was small enough to process on its own and familiar enough for a lawyer to find in the original. Keeping the document as a larger unit gave those individual pages a place in a sequence.</p>
 
     <p>I used the GPT-3 family early in the project. Looking back at what was practical in 2022, even a clean, correctly ordered transcript would have left a considerable problem. A fraction of a large case could fill the model’s context window, the space shared by the input and the answer. And every time the model read the same material again, there was a cost. The application needed to keep what it had already worked out.</p>
@@ -40,11 +81,122 @@
 
     <p>I ran the application on AWS EC2 with Docker Compose. The original files lived in S3. Redis and Celery let workers take on the page processing in the background, and I stored structured facts in PostgreSQL. A lawyer’s time at the computer and the time it took to read a case could run on different schedules.</p>
 
+    <figure class="example" data-example="pages" aria-labelledby="pages-title">
+      <svg viewBox="0 0 316 156" role="img" aria-label="Three pages share one document. Individual page jobs can finish out of order.">
+        <g data-at="1">
+          <text x="10" y="18">One request</text>
+          <path class="warning" pathLength="1" d="M184 9V114"/>
+          <text class="amber" x="195" y="18">Too long</text>
+          <path class="rule" d="M10 119v7h174v-7"/>
+          <text class="small" x="42" y="144">Input space</text>
+        </g>
+        <g data-at="2 3 s">
+          <text x="10" y="18">One document</text><text class="blue end small" x="306" y="18">Tab can close</text>
+          <path class="command" d="M12 26H304"/>
+          <path class="tip" d="M55 26v10m103 -10v10m103 -10v10"/>
+        </g>
+        <g class="sheet-A" transform="translate(14 40)">
+          <path class="paper" d="M0 0H69L82 13V70H0Z"/>
+          <path class="rule" d="M69 0V13H82M11 36H69M11 44H57M11 52H65"/>
+          <text class="script" x="11" y="24">Page A</text>
+          <g data-at="2"><text class="center blue" x="41" y="98">Queued</text></g>
+          <g data-at="3 s">
+            <path class="trace" pathLength="1" d="M5 76H77"/>
+            <text class="center green" x="41" y="98">Saved</text>
+          </g>
+        </g>
+        <g class="sheet-B" transform="translate(117 40)">
+          <path class="paper" d="M0 0H69L82 13V70H0Z"/>
+          <path class="rule" d="M69 0V13H82M11 36H69M11 44H57M11 52H65"/>
+          <text class="script" x="11" y="24">Page B</text>
+          <g data-at="2"><text class="center blue" x="41" y="98">Queued</text></g>
+          <g data-at="3 s">
+            <path class="warning" pathLength="1" d="M5 76H77"/>
+            <text class="center amber" x="41" y="98">Pending</text>
+          </g>
+        </g>
+        <g class="sheet-C" transform="translate(220 40)">
+          <path class="paper" d="M0 0H69L82 13V70H0Z"/>
+          <path class="rule" d="M69 0V13H82M11 36H69M11 44H57M11 52H65"/>
+          <text class="script" x="11" y="24">Page C</text>
+          <g data-at="2"><text class="center blue" x="41" y="98">Queued</text></g>
+          <g data-at="3 s">
+            <path class="trace" pathLength="1" d="M5 76H77"/>
+            <text class="center green" x="41" y="98">Saved</text>
+          </g>
+        </g>
+        <g data-at="1"><path class="warning" pathLength="1" d="M188 115H296l-7 -5m7 5l-7 5"/></g>
+      </svg>
+      <figcaption>
+        <span class="credit">Fig. 02 · Owner-reported page processing · Illustrative jobs</span>
+        <strong id="pages-title">A smaller request</strong>
+        <span class="summary">A whole file can exceed the space for input. A worker can take one page at a time while the lawyer leaves. Page B still needs work even if C finishes.</span>
+        <ol hidden>
+          <li>Send the whole file in one request and the input runs past the available space.</li>
+          <li>Queue one job per page. The lawyer can leave while workers read the pages.</li>
+          <li>C finishes ahead of B. Keeping the document order makes the gap visible.</li>
+        </ol>
+      </figcaption>
+    </figure>
+
     <p>Suppose work stops halfway through a document. What can the lawyer safely infer from a gap in the chronology? Perhaps the file says nothing about the intervening weeks. Perhaps the software never read the pages that covered them. A queue can be empty in either situation.</p>
 
     <p>The precise recovery steps are uncertain. In one reconstruction, PostgreSQL keeps a durable record of the pages expected for each version of a document. Each background job refers to one of those pages. A worker saves its result and marks the page complete in the same transaction. If it stops just after that write, another worker can pick up the same job, see the result and leave it alone. If it stops earlier, the page still shows as unfinished and can be queued again. The lawyer could see which pages were missing, even if the last page finished first.</p>
 
     <p>That would keep a retried job from adding a second result. It would do little about a duplicate already in the file. Two scans might be copies of the same statement, and a mark on one copy might matter. A reviewer needs to know where both came from before deciding what to count once.</p>
+
+    <figure class="example" data-example="retry" aria-labelledby="retry-title">
+      <svg viewBox="0 0 316 156" role="img" aria-label="A loop returns to one saved row. Separate scans have distinct source labels and one carries a mark.">
+        <text x="6" y="18">Page job B</text>
+        <path class="rule" d="M160 5V151"/>
+        <rect class="paper" x="6" y="49" width="139" height="51" rx="3"/>
+        <path class="rule" d="M6 74H145M80 49V100"/>
+        <text class="small" x="15" y="66">Result</text><text class="small" x="89" y="66">State</text>
+        <g data-at="1">
+          <text x="15" y="92">—</text><text class="amber" x="89" y="92">Open</text>
+          <path class="command" d="M14 48C14 20 134 19 134 48"/>
+          <path class="tip" d="M129 42l5 6l4 -6"/>
+          <text class="blue" x="6" y="123">Resume B</text><text class="small" x="6" y="142">No result yet</text>
+        </g>
+        <g data-at="2 3 4 s">
+          <rect class="wash" x="7" y="75" width="137" height="24"/>
+          <text class="green" x="15" y="92">B</text><text class="green" x="89" y="92">Done</text>
+        </g>
+        <g data-at="2">
+          <path class="trace" pathLength="1" d="M25 24V43l-4 -5m4 5l4 -5"/>
+          <text class="amber" x="6" y="123">Worker stops</text><text class="small" x="6" y="142">after commit</text>
+        </g>
+        <g data-at="3 4 s">
+          <path class="command" d="M14 48C14 20 134 19 134 48"/>
+          <path class="tip" d="M129 42l5 6l4 -6"/>
+          <text class="green" x="6" y="123">Retry skips B</text><text class="small" x="6" y="142">One saved row</text>
+        </g>
+        <text x="174" y="18">Source scans</text>
+        <g class="scan">
+          <path class="paper" d="M175 35h75v70h-75Z"/>
+          <path class="rule" d="M184 49h48m-48 9h39m-39 9h52m-52 9h32"/>
+          <text class="script" x="184" y="98">B</text>
+        </g>
+        <g data-at="4 s">
+          <path class="paper" d="M231 46h77v70h-77Z"/>
+          <path class="rule" d="M240 60h48m-48 9h39m-39 9h52m-52 9h32"/>
+          <text class="script" x="240" y="109">D</text>
+          <path class="warning" pathLength="1" d="M271 101q-8 -10 8 -7t15 8t-19 5t8 -15"/>
+          <text class="amber" x="174" y="140">Compare marks</text>
+        </g>
+      </svg>
+      <figcaption>
+        <span class="credit">Fig. 03 · Reconstructed retry · Illustrative scans</span>
+        <strong id="retry-title">Two kinds of duplicate</strong>
+        <span class="summary">Resume an unfinished page. If B’s result is already committed, skip the write. A second scan with a mark has its own source and needs review.</span>
+        <ol hidden>
+          <li>Page B is still open. A worker can pick it up without repeating A or C.</li>
+          <li>Save B’s result and mark it complete together. The worker stops just after the commit.</li>
+          <li>A new worker retries B, sees “done” and skips the write. B still has a single result.</li>
+          <li>A second scan is different. Keep both sources so a reviewer can inspect the extra mark.</li>
+        </ol>
+      </figcaption>
+    </figure>
 
     <h2>Finding the passage that matters</h2>
 
@@ -52,7 +204,86 @@
 
     <p>I used a hierarchy of summaries, from individual documents up to the case as a whole, alongside semantic search. A lawyer could start with the broad outline and read further into the parts that mattered. Search could bring together passages about the same event even when the wording differed. Both ways of reading a file save space by leaving things out.</p>
 
+    <figure class="example" data-example="search" aria-labelledby="search-title">
+      <svg viewBox="0 0 316 156" role="img" aria-label="Search results for B reorder to put the original statement above references to it.">
+        <circle class="rule" cx="16" cy="13" r="7"/><path class="rule" d="M21 18l6 6"/>
+        <text x="36" y="19">Find B</text>
+        <text class="blue end" data-at="1 2" x="304" y="19">All documents</text>
+        <text class="green end" data-at="3 s" x="304" y="19">Statements first</text>
+        <g data-at="2">
+          <path class="trace" pathLength="1" d="M263 47Q307 47 307 89T264 127l7 -6m-7 6l7 5M263 87Q287 87 287 119"/>
+        </g>
+        <g class="passage mention">
+          <rect class="paper" x="9" y="31" width="252" height="33" rx="3"/>
+          <text class="small" x="20" y="53">Index</text>
+          <text x="133" y="53">B listed</text>
+        </g>
+        <g class="passage mention">
+          <rect class="paper" x="9" y="71" width="252" height="33" rx="3"/>
+          <text class="small" x="20" y="93">Later note</text>
+          <text x="133" y="93">Names B</text>
+        </g>
+        <g class="passage original">
+          <rect class="wash" x="9" y="111" width="252" height="33" rx="3"/>
+          <text class="green" x="20" y="133">Statement</text>
+          <text x="133" y="133">B recorded it</text>
+        </g>
+      </svg>
+      <figcaption>
+        <span class="credit">Fig. 04 · Owner-reported search · Illustrative ordering</span>
+        <strong id="search-title">One statement, many echoes</strong>
+        <span class="summary">Two references to B point back to the same statement. Scoping the search to original statements brings the source to the top.</span>
+        <ol hidden>
+          <li>This search for B ranks two later mentions above the original statement.</li>
+          <li>Follow the references. Both passages point back to the same source.</li>
+          <li>Look first in statements. The original rises above the mentions and gives B’s role.</li>
+        </ol>
+      </figcaption>
+    </figure>
+
     <p>Go back to the three names. A summary can quite reasonably leave out who recorded the statement. A search for that person can turn up the right page, yet the excerpt that fits into the model’s remaining space might start just below the heading that explains the role. Widen every excerpt and fewer documents fit. One of the documents pushed out might be the one that calls the whole account into question.</p>
+
+    <figure class="example" data-example="context" aria-labelledby="context-title">
+      <svg viewBox="0 0 316 156" role="img" aria-label="Search and model input are compared line by line. The input can hold only two of the three lines.">
+        <text x="7" y="17">Search found</text><text x="185" y="17">Model sees</text>
+        <path class="rule" d="M8 26H133M185 26H309"/>
+        <rect class="paper" x="7" y="34" width="126" height="102"/>
+        <path class="rule" d="M7 68H133M7 102H133"/>
+        <g data-at="1"><text class="amber" x="16" y="56">Missing</text></g>
+        <g data-at="2 3 s">
+          <rect class="wash" x="8" y="35" width="124" height="32"/>
+          <text x="16" y="56">Recorded by</text>
+        </g>
+        <text class="script" x="16" y="91">B</text><text x="16" y="124">Other account</text>
+        <path class="trace" pathLength="1" d="M134 85H181l-6 -5m6 5l-6 5"/>
+        <g data-at="1 2">
+          <path class="trace" pathLength="1" d="M134 119H181l-6 -5m6 5l-6 5"/>
+          <text x="191" y="124">Other account</text>
+        </g>
+        <g data-at="2">
+          <path class="warning" pathLength="1" d="M134 51H152m2 -6l11 12m0 -12l-11 12"/>
+          <text class="amber" x="191" y="56">Cut for space</text>
+        </g>
+        <g data-at="3 s">
+          <path class="trace" pathLength="1" d="M134 51H181l-6 -5m6 5l-6 5"/>
+          <path class="warning" pathLength="1" d="M134 119H152m2 -6l11 12m0 -12l-11 12"/>
+          <text x="191" y="56">Recorded by</text>
+          <text class="amber" x="191" y="124">Displaced</text>
+        </g>
+        <text class="script" x="191" y="91">B</text>
+        <rect class="window" x="184" y="34" width="126" height="68" rx="3"/>
+      </svg>
+      <figcaption>
+        <span class="credit">Fig. 05 · Proposed experiment · Illustrative excerpts</span>
+        <strong id="context-title">Where did the heading go?</strong>
+        <span class="summary">A search miss leaves no heading to pack. On a hit, keeping “Recorded by” with B displaces a conflicting note from the same space.</span>
+        <ol hidden>
+          <li>Search misses the heading. Even a longer excerpt of these results can’t restore it.</li>
+          <li>Search now finds it. A short excerpt cuts the heading but keeps the conflicting note.</li>
+          <li>Keep the heading with B. The same space now excludes the conflicting note.</li>
+        </ol>
+      </figcaption>
+    </figure>
 
     <p>A separate record of facts in PostgreSQL gave the application a way to hold on to a distinction that might otherwise disappear each time the same material was condensed. It also gave a lawyer a place to correct it.</p>
 
@@ -60,11 +291,87 @@
 
     <p>I attached a confidence score to each field. That let a lawyer see where the software was uncertain, down to a single value. A high score could still accompany a mistake. The decision about which facts to use belonged to the lawyer, who could correct the values and approve them before the system generated a draft.</p>
 
+    <figure class="example" data-example="review" aria-labelledby="review-title">
+      <svg viewBox="0 0 316 156" role="img" aria-label="A spreadsheet compares B’s role with the source. The draft stays locked through correction and opens only after lawyer approval.">
+        <text class="script" x="10" y="21">“Recorded by B”</text>
+        <path class="trace" pathLength="1" d="M12 25q45 -3 102 0"/>
+        <rect class="paper" x="9" y="37" width="298" height="58"/>
+        <rect class="field" x="78" y="64" width="111" height="30"/>
+        <path class="rule" d="M9 63H307M77 37V95M190 37V95"/>
+        <text class="small" x="19" y="55">Name</text><text class="small" x="87" y="55">Role</text>
+        <text class="small" x="201" y="55">Model score</text>
+        <text x="20" y="85">B</text><text x="201" y="85">High</text>
+        <text data-at="1" class="amber" x="87" y="85">Gave</text>
+        <text data-at="2 3 4 s" class="green" x="87" y="85">Recorded</text>
+        <g data-at="1 2">
+          <path class="warning" pathLength="1" d="M135 96V117M120 117H150"/>
+          <text class="center amber" x="158" y="141">Draft locked · awaiting approval</text>
+        </g>
+        <g data-at="3 4 s">
+          <path class="trace" pathLength="1" d="M135 96V117h19l-5 -4m5 4l-5 4"/>
+          <text class="green" x="165" y="121">Lawyer approved</text>
+          <text data-at="3" x="9" y="146">Ready to draft</text>
+          <text data-at="4 s" class="script" x="9" y="146">“B recorded the statement.”</text>
+        </g>
+      </svg>
+      <figcaption>
+        <span class="credit">Fig. 06 · Owner-reported review · Illustrative field</span>
+        <strong id="review-title">Who can open the gate?</strong>
+        <span class="summary">Despite high confidence, the role is wrong. A lawyer changes “Gave” to “Recorded” and approves the field before the draft can use it.</span>
+        <ol hidden>
+          <li>The score is high. The source says B recorded the statement, but the field says B gave it.</li>
+          <li>The lawyer corrects the role. Generation still has to wait.</li>
+          <li>The lawyer approves the corrected field. Generation can now begin.</li>
+          <li>The draft takes its verb from the approved role.</li>
+        </ol>
+      </figcaption>
+    </figure>
+
     <p>The reviewed facts were available as structured JSON and as spreadsheets. Read down a column of names and it’s possible to spot two spellings of the same name. Read a chronology and events buried in different documents appear next to each other for the first time. The same body of work could now serve a lawyer checking the file and one preparing a document from it.</p>
 
     <p>I used Jinja2 for templates and python-docx to produce Word documents. A template could put an approved name in the right place on the page. The harder part was preserving its meaning in the generated prose around it. I saw hallucinations in the model output. Even after a lawyer had checked every field, there was still the matter of what the draft said those people had done.</p>
 
     <p>The exact links between the original drafts and their sources are uncertain. In a rebuild today, each exported section would carry references to the approved facts it used and, through them, to the relevant passages on the original pages. That trail could be followed in reverse, too. A change to a participant’s role would identify which sections needed another look, including those that used a summary written before the correction.</p>
+
+    <figure class="example" data-example="revision" aria-labelledby="revision-title">
+      <svg viewBox="0 0 316 156" role="img" aria-label="A role feeds a chronology and a summary used by a draft. Changing the role flags both paths for review.">
+        <rect class="paper" x="5" y="6" width="306" height="32"/>
+        <text class="small" x="15" y="27">B’s role</text>
+        <g data-at="1 2"><text class="green" x="95" y="27">Recorded</text><text class="small" x="220" y="27">Approved</text></g>
+        <g data-at="3 4 s"><text class="amber" x="95" y="27">Mentioned</text><text class="small" x="220" y="27">Changed</text></g>
+        <path class="rule" d="M151 39V51H70V63M151 51H238V63M238 85v16"/>
+        <g data-at="1 2">
+          <path class="trace" pathLength="1" d="M151 39V51H70V63l-4 -5m4 5l4 -5M151 51H238V63l-4 -5m4 5l4 -5"/>
+          <text class="script" x="9" y="105">B recorded…</text>
+        </g>
+        <text x="9" y="79">Chronology</text>
+        <text x="187" y="79">Summary</text>
+        <g data-at="2 3 4 s">
+          <path class="trace" pathLength="1" d="M238 85v16l-4 -5m4 5l4 -5"/>
+          <text class="script" x="167" y="121">“B gave it.”</text>
+          <path class="warning" pathLength="1" d="M189 125q15 -3 34 -1"/>
+        </g>
+        <text class="small" data-at="1" x="185" y="121">Draft pending</text>
+        <text class="amber" data-at="2" x="165" y="148">Unsupported</text>
+        <text class="amber" data-at="3" x="9" y="105">Trace old role</text>
+        <g data-at="4 s">
+          <path class="warning" pathLength="1" d="M151 39V51H70V63l-4 -5m4 5l4 -5M151 51H238V63l-4 -5m4 5l4 -5M184 83H251M238 85v16l-4 -5m4 5l4 -5"/>
+          <text class="amber" x="9" y="103">Recheck</text>
+          <text class="amber" x="165" y="148">Recheck draft</text>
+        </g>
+      </svg>
+      <figcaption>
+        <span class="credit">Fig. 07 · Illustrative draft · Proposed revision checks</span>
+        <strong id="revision-title">A verb the field never supplied</strong>
+        <span class="summary">“Recorded” never supports “gave.” In a proposed rebuild, a later change to “mentioned” would flag the chronology, summary and draft for fresh review.</span>
+        <ol hidden>
+          <li>The approved field says B recorded the statement. The chronology and summary use that role.</li>
+          <li>The draft says “gave.” That verb has no support even though the field was approved.</li>
+          <li>Suppose a later correction changes B’s role to “mentioned.” The earlier approval no longer applies.</li>
+          <li>The chronology and draft are now out of date. Recheck both, including the summary the draft used.</li>
+        </ol>
+      </figcaption>
+    </figure>
 
     <h2>What daily use established</h2>
 
@@ -72,11 +379,96 @@
 
     <p>I ran into rate limits and cost constraints. Beyond the provider’s quota, starting more workers would just leave more requests waiting for a turn. In 2023 I routed routine work to GPT-3.5 and reserved GPT-4 for more complex tasks. I tracked token use by case, so the many small requests that looked cheap in isolation could be counted together. There’s no reliable figure for how much the routing saved.</p>
 
+    <figure class="example" data-example="quota" aria-labelledby="quota-title">
+      <svg viewBox="0 0 316 156" role="img" aria-label="A rate limit delays a request. Routine and complex requests take different model paths, and both contribute to one case total.">
+        <g data-at="1 2">
+          <text x="6" y="21">Workers</text><text class="end" x="307" y="21">Provider quota</text>
+          <path class="command" d="M8 43H192M8 68H192"/>
+          <path class="tip" d="M192 43l-6 -5m6 5l-6 5M192 68l-6 -5m6 5l-6 5"/>
+          <path class="warning" pathLength="1" d="M199 31V80"/>
+          <text class="amber" x="214" y="60">429</text>
+          <g data-at="1"><text x="6" y="118">More workers, same limit</text></g>
+          <g data-at="2">
+            <path class="warning" pathLength="1" d="M9 105H127M9 99V111M127 99V111"/>
+            <path class="command" d="M134 105H297"/>
+            <path class="tip" d="M297 105l-7 -5m7 5l-7 5"/>
+            <text class="amber" x="46" y="134">Wait</text><text class="blue" x="194" y="134">Retry</text>
+          </g>
+        </g>
+        <g data-at="3 4 s">
+          <text class="small" x="7" y="17">Work</text><text class="small" x="167" y="17">Model</text>
+          <text x="7" y="45">Routine</text><text x="7" y="81">Complex</text>
+          <path class="command" d="M82 40H155M82 76H155"/>
+          <path class="tip" d="M155 40l-6 -5m6 5l-6 5M155 76l-6 -5m6 5l-6 5"/>
+          <text class="blue" x="167" y="45">GPT-3.5</text><text class="blue" x="167" y="81">GPT-4</text>
+          <path class="rule" d="M7 101H231"/>
+          <text x="7" y="128">Case tokens</text>
+          <g data-at="4 s">
+            <path class="trace" pathLength="1" d="M236 40H276V76M236 76H276V123H202l6 -5m-6 5l6 5"/>
+            <text class="green" x="110" y="128">Both paths</text>
+          </g>
+          <text class="small" data-at="3" x="110" y="128">Count both paths</text>
+        </g>
+      </svg>
+      <figcaption>
+        <span class="credit">Fig. 08 · Owner-reported 2023 routing · Illustrative traffic</span>
+        <strong id="quota-title">A limit and a running total</strong>
+        <span class="summary">A 429 could prompt a wait before retry. In 2023, routine work went to GPT-3.5 and harder tasks to GPT-4. Both counted toward the case’s token use.</span>
+        <ol hidden>
+          <li>Suppose the provider returns 429. Sending another worker to the same limit won’t clear it.</li>
+          <li>One option is to back off and retry later. The provider still sets the limit.</li>
+          <li>A separate choice in 2023 sent routine work to GPT-3.5 and harder tasks to GPT-4.</li>
+          <li>Add both paths to the case’s token count. The total alone can’t establish savings.</li>
+        </ol>
+      </figcaption>
+    </figure>
+
     <p>Today it would be useful to track how long the oldest page had been waiting and how often the provider was turning requests away. But even a perfect record of how long it took to deliver a draft would stop just as the lawyer started reading it.</p>
 
     <p>A fair comparison of the two models could start with whole cases set aside before tuning, so pages from the same file never appear on both sides of the test. Each model would get the same reviewed facts and passages. Lawyers could mark unsupported claims, correct the drafts and record how much time they spent finding the evidence again. A cheaper draft that sends its reader back through the file has moved a cost somewhere the token count can’t see.</p>
 
     <p>To understand a wrong role, it would help to record which passages search found and which actually reached the model. Comparing both sets with the passages a lawyer marked would show how often the crucial line was lost in search and how often it was cut for space. If the line was cut for space, one experiment would keep a table heading with its rows whenever an excerpt crossed a page break. The tradeoff would show up in the other evidence displaced by the longer excerpts.</p>
+
+    <figure class="example" data-example="audit" aria-labelledby="audit-title">
+      <svg viewBox="0 0 316 156" role="img" aria-label="Hold out whole cases and compare two drafts on identical evidence. Trace the heading from the reviewer’s selection to search and model input.">
+        <g data-at="1">
+          <text x="7" y="20">Tuning</text><text x="171" y="20">Held out</text>
+          <path class="rule" d="M151 5V148"/>
+          <path class="paper" d="M10 38H49L56 46H132V105H10Z"/>
+          <path class="wash" d="M171 38H210L217 46H304V105H171Z"/>
+          <text x="23" y="79">Case X</text><text x="186" y="79">Case Y</text>
+          <path class="trace" pathLength="1" d="M238 106V118H195V130m43 -12H281V130"/>
+          <text class="green" x="171" y="146">Draft A</text><text class="green" x="255" y="146">Draft B</text>
+        </g>
+        <g data-at="2 3 s">
+          <text class="small" x="6" y="16">Same held-out case</text>
+          <text class="blue" x="178" y="16">A</text><text class="blue" x="254" y="16">B</text>
+          <path class="rule" d="M6 24H308M6 101H308"/>
+          <text x="6" y="45">Model cost</text><text x="6" y="69">Unsupported</text><text x="6" y="93">Review time</text>
+          <text x="160" y="45">Lower</text><text x="238" y="45">Higher</text>
+          <text class="amber" x="160" y="69">1 claim</text><text class="green" x="238" y="69">None</text>
+          <text class="amber" x="160" y="93">Longer</text><text x="238" y="93">Shorter</text>
+        </g>
+        <text data-at="2" class="script" x="6" y="132">Where did A lose the heading?</text>
+        <g data-at="3 s">
+          <text class="small" x="6" y="120">A’s heading</text>
+          <text class="green" x="6" y="145">Marked</text><text class="green" x="105" y="145">Found</text>
+          <path class="trace" pathLength="1" d="M65 140H96l-6 -4m6 4l-6 4"/>
+          <path class="warning" pathLength="1" d="M154 140H175m2 -5l10 10m0 -10l-10 10"/>
+          <text class="amber" x="195" y="145">Cut from input</text>
+        </g>
+      </svg>
+      <figcaption>
+        <span class="credit">Fig. 09 · Proposed evaluation · Illustrative results</span>
+        <strong id="audit-title">The first missing line</strong>
+        <span class="summary">On the same held-out case, compare model cost, unsupported claims and review time. Here search finds the heading, but the model input omits it. Packing is the first failure.</span>
+        <ol hidden>
+          <li>Set aside a whole case before tuning. Give both models the same reviewed facts and passages.</li>
+          <li>Draft A costs less to generate. Its unsupported claim takes the reviewer longer to check.</li>
+          <li>Follow the heading marked by the lawyer. Search found it. Packing dropped it before generation.</li>
+        </ol>
+      </figcaption>
+    </figure>
 
     <p>One test of the whole system would start back in the spreadsheet. Change one person’s role and follow the correction through the chronology and the draft. How much of the file does a lawyer have to read again to be sure the old mistake is gone? For someone who started with 10,000 pages, that second reading is the one the software ought to make short.</p>
   </article>

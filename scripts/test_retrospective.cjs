@@ -7,6 +7,167 @@ const {chromium} = require("playwright-core");
 const article = pathToFileURL(__dirname + "/../retrospective.html").href;
 const widths = [320, 390, 768, 1366];
 
+// Keep the source of the published article intact outside the inline additions.
+const original = fs.readFileSync(new URL(article), "utf8")
+  .replace(/    <figure class="example"[^]*?    <\/figure>\n\n/g, "")
+  .replace('  <script defer src="retrospective.js"></script>\n', "");
+assert.equal(require("node:crypto").createHash("sha256").update(original).digest("hex"),
+  "459d4a09b56ae83b59d0dfbc727599749e4e5c3cfb98baff3391680559b00b40", "original article HTML");
+
+// Look for evidence in the drawing itself at each step, independently of its caption.
+const sequences = {
+  layout: ["B recorded it.", "OCR reading order", "B’s role?"],
+  pages: ["Too long", "Queued", "Pending"],
+  retry: ["Resume B", "after commit", "Retry skips B", "Compare marks"],
+  search: ["All documents", "All documents", "Statements first"],
+  context: ["Missing", "Cut for space", "Displaced"],
+  review: ["Gave", "Recorded", "Ready to draft", "B recorded the statement."],
+  revision: ["Draft pending", "Unsupported", "Trace old role", "Recheck draft"],
+  quota: ["429", "Retry", "GPT-3.5", "Both paths"],
+  audit: ["Case Y", "Where did A lose the heading?", "Cut from input"]
+};
+
+// Runs in the browser. Hidden SVG groups still have bounding boxes.
+function inspectFigure(figure, still) {
+  const svg = figure.querySelector("svg");
+  const box = svg.getBoundingClientRect();
+  const column = figure.parentElement.getBoundingClientRect();
+  const shown = node => {
+    for (; node && node !== figure; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.display === "none" || style.visibility === "hidden" || !+style.opacity) return false;
+    }
+    return true;
+  };
+  const labels = [...svg.querySelectorAll("text")].filter(shown);
+  const problems = [];
+  if (!svg.getAttribute("aria-label") || !figure.getAttribute("aria-labelledby")) problems.push("labels");
+  if (!box.height || box.left < column.left - 1 || box.right > column.right + 1 ||
+      document.documentElement.scrollWidth > innerWidth) problems.push("column");
+  if (shown(figure.querySelector(".summary")) !== still) problems.push("static caption");
+  if (still && matchMedia("print").matches) {
+    for (const layer of svg.querySelectorAll('[data-at]:not([data-at~="s"])')) {
+      if (getComputedStyle(layer).display !== "none") problems.push("inactive print layer");
+    }
+  }
+  const rects = labels.map(t => t.getBoundingClientRect());
+  rects.forEach((r, i) => {
+    if (r.left < box.left - 1 || r.top < box.top - 1 || r.right > box.right + 1 ||
+        r.bottom > box.bottom + 1 || r.height < 10) problems.push(labels[i].textContent);
+    for (const [j, other] of rects.slice(0, i).entries()) {
+      if (Math.min(other.right, r.right) - Math.max(other.left, r.left) > 1 &&
+          Math.min(other.bottom, r.bottom) - Math.max(other.top, r.top) > 1)
+        problems.push(labels[j].textContent + " overlaps " + labels[i].textContent);
+    }
+  });
+  for (const b of [...figure.querySelectorAll("button")].filter(shown)) {
+    const r = b.getBoundingClientRect();
+    if (still || r.left < column.left - 1 || r.right > column.right + 1 || r.height < 36)
+      problems.push(b.textContent);
+  }
+  const row = selector => svg.querySelector(selector)?.getBoundingClientRect().top - box.top;
+  return {
+    key: figure.dataset.example, problems, text: labels.map(t => t.textContent),
+    order: row(".original") < row(".mention"), window: row(".window") / box.height,
+    arrows: [...svg.querySelectorAll(".trace")].filter(shown).length
+  };
+}
+
+async function checkStills(page, width) {
+  const figures = page.locator("article figure");
+  assert.equal(await figures.count(), Object.keys(sequences).length);
+  for (const figure of await figures.all()) {
+    const view = await figure.evaluate(inspectFigure, true);
+    assert.deepEqual(view.problems, [], view.key + " still at " + width + " " + view.problems);
+    assert.ok(view.text.join(" ").includes(sequences[view.key].at(-1)), view.key);
+  }
+}
+
+async function checkMotion(page) {
+  await page.clock.install({time: new Date("2026-01-01T00:00:00Z")});
+  await page.clock.pauseAt(new Date("2026-01-01T00:00:10Z"));
+  for (const reducedMotion of ["no-preference", "reduce"]) {
+    for (const width of widths) {
+      await page.emulateMedia({media: "screen", reducedMotion});
+      await page.setViewportSize({width, height: 800});
+      await page.goto(article);
+      await page.clock.fastForward(15000);
+      assert.equal(await page.evaluate(() => document.getAnimations().length), 0);
+      for (const [key, frames] of Object.entries(sequences)) {
+        const figure = page.locator('figure[data-example="' + key + '"]');
+        const [play, previous, next] = await figure.locator(".controls button").all();
+        const check = async (index, moving = false) => {
+          const message = [key, index + 1, width, reducedMotion].join(" ");
+          const effects = await figure.evaluate(f => {
+            const animations = f.querySelector("svg").getAnimations({subtree: true});
+            for (const a of animations) a.finish();
+            return animations.length;
+          });
+          if (reducedMotion === "reduce" || moving)
+            assert.equal(effects > 0, moving && reducedMotion !== "reduce", message + " motion");
+          const view = await figure.evaluate(inspectFigure, false);
+          assert.deepEqual(view.problems, [], message + " " + view.problems);
+          assert.ok(view.text.join(" ").includes(frames[index]), message + " " + view.text);
+          assert.equal(await figure.getAttribute("data-step"), String(index + 1), message);
+          assert.ok((await figure.getByRole("status").textContent()).startsWith("Step " + (index + 1)));
+          assert.equal(await previous.isDisabled(), index === 0);
+          assert.equal(await next.isDisabled(), index === frames.length - 1);
+          if (key === "review") assert.equal(view.text.some(t => t.includes("locked")), index < 2);
+          if (key === "search") {
+            assert.equal(view.order, index === 2);
+            assert.equal(view.arrows, index === 1 ? 1 : 0);
+          }
+          if (key === "context") assert.equal(view.window < .3, index === 2);
+        };
+        await check(0);
+        await figure.scrollIntoViewIfNeeded();
+        await play.focus();
+        await page.keyboard.press("Enter");
+        assert.equal(await play.textContent(), "Pause");
+        assert.ok(await play.evaluate(b => b.matches(":focus-visible") && getComputedStyle(b).outlineStyle !== "none"));
+        await page.keyboard.press("Space");
+        await page.clock.fastForward(10000);
+        await check(0);
+        await play.click();
+        for (let i = 1; i < frames.length; ++i) {
+          await page.clock.fastForward(5000);
+          await check(i, true);
+        }
+        await page.clock.fastForward(15000);
+        assert.equal(await play.textContent(), "Replay");
+        await check(frames.length - 1);
+        await play.click();
+        await check(0);
+        for (let i = 1; i < frames.length; ++i) {
+          await next.press("Enter");
+          await check(i);
+          assert.equal(await play.textContent(), i === frames.length - 1 ? "Replay" : "Play");
+        }
+        for (let i = frames.length - 2; i >= 0; --i) {
+          await previous.press("Space");
+          await check(i);
+        }
+        if (key === "context") {
+          for (const i of [1, 2, 1]) {
+            const b = figure.locator(".lever button").nth(i - 1);
+            await b.focus();
+            await page.keyboard.press("Enter");
+            assert.equal(await b.getAttribute("aria-pressed"), "true");
+            await check(i);
+          }
+        }
+      }
+      const last = page.locator(".controls").last().locator("button").first();
+      await last.click();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.getByRole("button", {name: "Pause", exact: true}).waitFor({state: "hidden", timeout: 2000});
+      await page.emulateMedia({media: "print"});
+      await checkStills(page, width);
+      assert.equal(page.url(), article);
+    }
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({
     executablePath: process.env.CHROME || undefined,
@@ -45,6 +206,10 @@ const widths = [320, 390, 768, 1366];
     assert.ok(words >= 1300 && words <= 1700, words + " body words");
     for (const width of widths) {
       await page.setViewportSize({width, height: 800});
+      await checkStills(page, width);
+      await page.emulateMedia({media: "print"});
+      await checkStills(page, width);
+      await page.emulateMedia({media: "screen"});
       const layout = await page.evaluate(() => {
         const p = document.querySelector("article > p");
         const style = getComputedStyle(p);
@@ -82,9 +247,10 @@ const widths = [320, 390, 768, 1366];
         assert.equal(await page.locator(":target").count(), 1, href);
       }
     }
+    await checkMotion(page);
     assert.deepEqual(errors, []);
     console.log("PASS retrospective ·", words, "body words · keyboard entry and return, offline without JS,",
-      widths.join("/"), "px, local links, A4 and Letter");
+      widths.join("/"), "px, local links, A4 and Letter, nine figures, playback, packing lever and reduced motion");
   } finally {
     await browser.close();
   }
