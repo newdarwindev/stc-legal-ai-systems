@@ -169,7 +169,7 @@ const narration = {
   s03:[
     ["Synthetic load test","Suppose progress checks stay fast while the oldest page waits longer. I’d check database waits, busy workers and provider throttling. More workers could make a rate limit worse.","Would another API host shorten this queue?"],
     ["Scaling proposal","If the web host itself fails, even a larger instance takes the API down with it. I’d put a load balancer in front only when I had another healthy target to send traffic to.","Can the load balancer alone survive target loss?"],
-    ["Proposed layout · deployment unknown","With two API hosts in separate zones, a retry can reach the second host and recover the same job. Both still need PostgreSQL. I can’t establish the original zone layout or failover setup.","Which failure still stops both hosts?"],
+    ["Proposed comparison · deployment unknown","After a request can fail without losing the scan or job, I can ask which dependency actually prevents recovery. A second API process helps with an API outage; it cannot restore missing job state. I’d test retry against the same durable job ID before changing topology.","Which part of job recovery still fails if the API comes back but the job record does not?"],
     ["Synthetic capacity example","At 40 completions and 25 arrivals per minute, I can clear 450 waiting pages in half an hour. Cap completions at 25 and the queue never shrinks. Retries consume that same capacity.","What changes when arrivals catch up with throughput?"]
   ],
   s04:[

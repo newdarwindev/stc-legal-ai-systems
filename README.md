@@ -1,6 +1,6 @@
 # STC Legal AI · Document generation whiteboard
 
-[Open the interview](https://newdarwindev.github.io/stc-legal-ai-systems/) or open [index.html](index.html) directly from disk. The whiteboard runs offline with no build, sign-in, service or model API. The four acts contain 27 manually advanced beats.
+[Open the interview](https://newdarwindev.github.io/stc-legal-ai-systems/) or open [index.html](index.html) directly from disk. The whiteboard runs offline with no build, sign-in, service or model API. The opening story follows one synthetic delivery section through three decisions over 2022–23. Its sequence is reconstructed. Select The scan, The fact or The draft, then Explore trace to inspect the corresponding technical beat. The four acts contain 27 manually advanced beats.
 
 | Act | Starting point | Decision |
 | --- | --- | --- |
@@ -15,6 +15,7 @@ Dashed blue arrows carry commands. Solid green arrows follow the artifacts. The 
 
 | Key | Action |
 | --- | --- |
+| 6 / 7 / 8 | Open the scan, fact or draft decision and its linked beat |
 | S / D / Q / E | Toggle Story, Diagram, Q&A or Evidence independently |
 | 1 / 0 | Read Story alone or restore Diagram and Q&A |
 | ← / → or Page Up / Down | Move one beat. Buttons and horizontal swipes work too |

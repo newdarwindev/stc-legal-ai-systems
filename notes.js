@@ -45,7 +45,7 @@ const notes = {
     ["p-reserve-a", "Synthetic", "The tuning switch reduces output from 768 to 512. That returns 256 tokens to the evidence budget, raising it to 896. B goes first and leaves 176, too little for A. Both sources together would cost 1,240."],
     ["p-reserve-b", "Proposal", "Replay the full response with the smaller limit and check for a truncated citation. A successful pack can move the failure to parsing. Keep the plan in its own section if the document needs both events."],
   ],
-  "doc-retrieval-6": ["Trace the first point where B disappears",
+  "doc-retrieval-6": ["Why does the draft say 12 when B says 9?",
     ["p-trace-a", "Synthetic", "Read the ID lists in order. Retrieval returns A,B, ranking returns B,A and packing retains B. The completion says 12 [B] even though B says 9. The first wrong value appears after packing, so increasing k would target the wrong stage."],
     ["p-trace-b", "Proposal", "Keep a versioned trace of IDs and validation outcomes. Reject the unsupported claim and replay the same input to isolate generation behavior. A citation string proves only that the writer named a source."],
   ],

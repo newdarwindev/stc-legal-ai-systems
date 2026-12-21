@@ -275,7 +275,18 @@ function render(index,preview=false,play=false){
   $("step").textContent="Beat "+(j+1)+" / "+act.beats.length;
   $("title").textContent=frame.title;
   $("decision").textContent=frame.decision;
-  $("spoken").textContent=frame.story;
+  $("beat-note").textContent=frame.story;
+  const pivot=Math.min(i,decisions.length-1);
+  const decision=decisions[pivot];
+  if($("claim").textContent!==decision.title){
+    $("claim").textContent=decision.title;
+    $("reason").textContent=decision.body;
+    $("alternative").textContent=decision.test;
+    [...$("pivots").children].forEach((button,k)=>{
+      if(k===pivot)button.setAttribute("aria-current","step");
+      else button.removeAttribute("aria-current");
+    });
+  }
   $("question").textContent=frame.question;
   $("answer").textContent=frame.answer;
   renderProduction(frame.hash);
@@ -313,6 +324,23 @@ function restore(){
     window.scrollTo(0,0);
   }
 }
+function openDecision(k){
+  if(!layers.has("s"))setLayers("s");
+  move(frames.findIndex(f=>f.hash==="#"+decisions[k].route));
+  window.scrollTo(0,0);
+}
+for(const [k,decision] of decisions.entries()){
+  const button=document.createElement("button");
+  button.textContent=decision.label;
+  button.setAttribute("aria-keyshortcuts",String(6+k));
+  button.onclick=()=>openDecision(k);
+  $("pivots").append(button);
+}
+$("drill").onclick=()=>{
+  setLayers("0");
+  $("deck").focus();
+  window.scrollTo(0,0);
+};
 for(const [i,act] of acts.entries()){
   const button=document.createElement("button");
   button.innerHTML="<span>"+pad(i+1)+"</span> "+act.name;
@@ -410,6 +438,7 @@ addEventListener("keydown",e=>{
   if(slider&&key==="escape")$("deck").focus();
   else if(key==="?")$("guide").showModal();
   else if("sdqe01".includes(key)&&key.length===1)setLayers(key);
+  else if(/^[678]$/.test(key))openDecision(Number(key)-6);
   else if(key==="o"&&layers.has("q"))opsPanel.open=!opsPanel.open;
   else if(key==="t")scrub.focus();
   else if(key==="escape")setDepth(0);
@@ -479,3 +508,4 @@ $("download").addEventListener("click",()=>{
 });
 setMotion(!preference.matches);
 restore();
+if(!location.hash)setLayers("s");

@@ -55,6 +55,15 @@ function annotate(parent, id, label, body) {
   parent.append(item);
 }
 
+const overview=add(document.querySelector("main"),"div","");
+add(overview,"h2","A year of development · 2022–23");
+add(overview,"div","Reconstructed sequence · Synthetic case");
+for(const decision of decisions){
+  add(overview,"h3",decision.title);
+  add(overview,"p",decision.body);
+  add(overview,"p",decision.test);
+}
+
 for (const [i, act] of acts.entries()) {
   const section = add(document.querySelector("main"), "section", "");
   section.id = act.id;
