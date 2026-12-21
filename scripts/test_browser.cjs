@@ -12,7 +12,7 @@ const assert=require("node:assert/strict");
     const external=[],errors=[];
     page.on("pageerror",e=>errors.push(e.message));
     await page.route(/^https?:/,route=>{external.push(route.request().url());return route.abort()});
-    const base=pathToFileURL(__dirname+"/../index.html").href;
+    const base=pathToFileURL(__dirname+"/../legacy.html").href;
     const urls=Array.from({length:32},(_,n)=>({
       hash:"#s0"+(1+(n>>2))+(n%4?"-"+(1+n%4):""),
       count:"Slide "+(1+(n>>2))+"/8 · Step "+(1+n%4)+"/4"

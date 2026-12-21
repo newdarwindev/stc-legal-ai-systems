@@ -1,44 +1,55 @@
-# STC Legal AI: system-design interview portfolio
+# STC Legal AI · Document generation whiteboard
 
-An animated presentation and an editorial archive about how to explain a 2022–23 document intelligence architecture. The main talk restores the EC2-era architecture explicitly before introducing load balancing, async work, evidence-scoped retrieval, and evaluation. Reported stack, illustrative alternatives, and synthetic test evidence are distinguished in the slides. No client material or private project infrastructure is included.
+[Open the interview](https://newdarwindev.github.io/stc-legal-ai-systems/) or open [index.html](index.html) directly from disk. The whiteboard runs offline with no build, sign-in, service or model API. The four acts contain 27 manually advanced beats.
 
-- [Play the animated interview presentation](https://newdarwindev.github.io/stc-legal-ai-systems/)
-- [Browse public V4–V12 presentation copies and notes](https://newdarwindev.github.io/stc-legal-ai-systems/archive/)
-- [Version catalog](archive/timeline.json) and [edited owner comments](archive/owner-comments.json)
-- [Contribute slide or transition feedback](feedback/README.md) · [reviewed comment index](feedback/comments.json)
+| Act | Starting point | Decision |
+| --- | --- | --- |
+| 01 | [Intake](index.html#doc-intake-1) | Let the caller return before OCR. Replay a page job without duplicating its fact. |
+| 02 | [Retrieval](index.html#doc-retrieval-1) | Distinguish the plan for 12 boxes from a receipt for 9. Trace the first lost or contradicted span. |
+| 03 | [Draft & review](index.html#doc-draft-1) | Assemble two sections, reject unsupported claims and invalidate a reviewed preview when the receipt changes. |
+| 04 | [Release gate](index.html#doc-gate-1) | Hold out cases and veto a faster candidate when one claim lacks support. |
 
-The public copies can differ from early private layouts. The archive identifies excerpted or reconstructed editions and dates attribution only by revision. There is no download of the underlying case corpus or backend access.
+Dashed blue arrows carry commands. Solid green arrows follow the artifacts. The amber arrow labels the handoff under discussion. A paper record shows the synthetic result. The diagram is a reconstruction. **E** separates owner reports from the proposed behavior and links to the reviewed sources. The board simulates generation and export locally with examples. It does not process actual case files.
 
-## Run locally
-
-```sh
-python3 -m http.server 8000 --bind 127.0.0.1
-```
-
-Open `index.html` directly offline or use http://127.0.0.1:8000/#s05. The interview starts with Diagram and Q&A. Use the keys below or tap the matching buttons. Each layer changes independently. The selection stays with you through steps, chapter jumps, reset and browser history. Reloading restores the interview view at the current hash.
+## Controls
 
 | Key | Action |
 | --- | --- |
-| S | Story, a first-person walkthrough with a source label for each beat |
-| D | Diagram, the animated trace of the current decision |
-| Q | Interview question and short answer |
-| E | Evidence, assumptions, detailed reasoning and local PDF pages |
-| 1 | Show Story alone. The Solo button appears when Story shares the stage |
-| T | Focus the 32-step timeline. Arrow keys seek, Page Up / Down skips four steps, Escape returns to the stage |
-| F | Cycle through three details in the current diagram. Escape restores the full view |
-| 0 | Restore Diagram and Q&A at this step |
-| ? | Open or close help. Escape also closes it |
-| ← / → or Page Up / Page Down | Move one step. Buttons and horizontal swipes work too |
-| Home / End | Jump to the first or last step |
-| R | Reset to the first step of this chapter |
-| P or ↻ | Replay the visible diagram when motion is on |
+| S / D / Q / E | Toggle Story, Diagram, Q&A or Evidence independently |
+| 1 / 0 | Read Story alone or restore Diagram and Q&A |
+| ← / → or Page Up / Down | Move one beat. Buttons and horizontal swipes work too |
+| Home / End | First or last beat |
+| R / P | Restart this act or replay the diagram transition |
+| F | Cycle diagram depth. Escape returns to architecture |
+| 2 / 3 / 4 / 5 | Architecture, contract sequence, failure and recovery, or tuning |
+| X | Run or undo the side experiment in Failure or Tuning |
+| T | Focus timeline. Arrow keys step, Page keys skip four, Escape returns to the stage |
+| ? | Keyboard help |
 
-Drag the timeline to inspect a step. Release to make one history entry or press Escape to cancel. Tap a chapter name to jump to its first step. The three labels under the diagram focus a detail and show its supporting field. With Evidence open, the matching row is highlighted. Tap the same label to return to the full diagram.
+Tap an act to jump to its first beat. Drag the timeline for a preview. Release to commit one history entry or press Escape to cancel. Layers persist through Back and Forward. Reloading restores the interview layout at the linked beat. Side experiments stay within an act, leave the URL and feedback target alone, and close when you advance the story. Motion follows reduced-motion preferences initially. The Motion button stops running effects. The **•••** menu includes a diagram transcript.
 
-The opening view and scrub previews show the completed trace. With motion enabled, stepping runs the trace and **P** plays it again from the beginning. Turning everything off leaves the title, navigation and a restore button. Steps advance manually. Shortcuts leave text entry and feedback alone. Navigation keys leave focused buttons and links alone. Motion starts off with reduced motion and the Motion switch cancels effects immediately. Expand **Diagram transcript** below the controls for the text equivalent.
+For the budget exercise, open [the packing decision](index.html#doc-retrieval-4) and press **5**, then **X**. The synthetic 2,048-token total stays fixed. Changing output reserve from 768 to 512 frees enough room for the 720-token receipt block. This is an application budget. No provider limit is assumed.
 
-The intended rehearsal split is roughly 70% systems and 30% RAG evaluation and tuning. Follow page 42 through intake, dispatch, capacity and recovery, then test retrieval, edits, answer quality and index choices. Evidence distinguishes the owner’s account from design proposals and synthetic tests.
+## Sources and compatibility
 
-Leaving feedback on GitHub requires sign-in and explicit public consent. The presentation itself requires no sign-in, dependencies, app server, or model API.
+- [Reviewed public PDFs V4–V12](archive/index.html), [version catalog](archive/timeline.json) and [edited notes](archive/owner-comments.json)
+- [Previous 32-step whiteboard](legacy.html) and [its source map](RETROSPECTIVE.md)
+- [Feedback instructions](feedback/README.md) and [reviewed comment index](feedback/comments.json)
 
-Each slide has four steps. The month labels on slides 5 and 7 follow V8’s fictional year. A link such as `#s05` opens the first RAG step and `#s05-3` opens the evidence packing decision. Use the chapter buttons to jump, or Home and End to reach either end of the talk. Feedback stays attached to a slide or the last slide-to-slide transition. See the [source map and offline tests](RETROSPECTIVE.md).
+The December 2022 baseline uses completion-style text and application checks. The [December embedding announcement](https://openai.com/index/new-and-improved-embedding-model/) supplies a possible comparison. The [GPT-3.5 Turbo API](https://openai.com/index/introducing-chatgpt-and-whisper-apis/) and [GPT-4](https://openai.com/index/gpt-4-research/) appear as March 2023 options. Release dates do not establish adoption. All topology, model inputs, performance figures and test outcomes here are illustrative.
+
+Published links such as [#s05-3](index.html#s05-3) redirect to the same step on the pinned previous board. Original v1 feedback anchors remain unchanged. New act and transition IDs live under the document key in [anchors.json](anchors.json). Feedback previews and downloads stay local. The optional GitHub link supplies only a filename and requires a separate manual submission.
+
+## Offline checks
+
+Run from the repository root. The two browser suites use an existing Node-resolvable installation of `playwright-core` and Chromium. Set `CHROME` to an installed Chromium executable if needed. Use `CHROME_SINGLE_PROCESS=1` for constrained headless environments.
+
+```sh
+node scripts/test_board.cjs
+node scripts/test_browser.cjs
+node scripts/test_deck.cjs
+python3 -B scripts/test_feedback.py
+python3 -B scripts/collect_feedback.py --check
+```
+
+The new suite opens the actual file entrypoint, checks 320, 390 and 1366 pixel widths, follows the old fragments and inspects local JSON downloads. The old browser and in-memory suites target the unchanged legacy board. No test follows the public editor link.

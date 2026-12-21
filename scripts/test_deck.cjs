@@ -26,7 +26,7 @@ class Element {
 }
 function exercise(fallback){
 let onMotion, download;
-const elements=new Map([...read("index.html").matchAll(/id="([^"]+)"/g)].map(([,id])=>[id,Object.assign(new Element(),{id})]));
+const elements=new Map([...read("legacy.html").matchAll(/id="([^"]+)"/g)].map(([,id])=>[id,Object.assign(new Element(),{id})]));
 const get=id=>elements.get(id);
 const rail=()=>get("rail").children.map(li=>li.children[0]);
 const document={getElementById:get,createElement:()=>new Element(),createElementNS:()=>new Element(),
@@ -336,7 +336,7 @@ console.log(fallback?"Hash fallback":"History API","· 32 frames, 32 hash target
 }
 exercise(false);
 exercise(true);
-const html=read("index.html");
+const html=read("legacy.html");
 assert.match(html,/aria-live="polite" aria-atomic="true"/);
 assert.match(html,/aria-describedby="diagram-summary"/);
 assert.match(html,/rel="noopener noreferrer"/);
