@@ -44,7 +44,7 @@ dd {margin:0}
 #sources {flex-wrap:wrap;gap:0 1.2em;font-size:14px;margin-top:14px}
 #sources a {padding-block:6px}
 .slide-nav {position:sticky;bottom:0;z-index:1;background:white;border-top:1px solid var(--line);gap:1.3em;padding:10px 0;font:15px var(--mono)}
-#play {min-width:48px}
+#reset {min-width:48px}
 #replay {font:25px system-ui;min-width:40px}
 #rail {flex:1;list-style:none;padding:0;margin:0;justify-content:center}
 #rail li {flex:1;max-width:62px}
@@ -91,7 +91,7 @@ textarea,select,#feedback-preview {border:1px solid #62747e;padding:10px;min-wid
   h1 {font-size:22px}
   .notes {font-size:14px}
   #count {max-width:10ch;justify-self:center;line-height:1.4}
-  #play {min-width:39px}
+  #reset {min-width:39px}
   #replay {min-width:34px}
   .step button {padding:0 7px}
   #sources {margin-top:5px}
