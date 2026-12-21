@@ -1,0 +1,18 @@
+/* Reuse the article layout, with table headers specific to each decision. */
+#budgets td:nth-child(2) { width:23% }
+#eval th:first-child { width:27% }
+@media screen and (max-width:45rem) {
+  #budgets td:nth-child(2), #eval th:first-child { width:100% }
+  #failure td:nth-child(2)::before { content:"Response · " }
+  #failure td:nth-child(3)::before { content:"Check · " }
+  #budgets td:nth-child(2)::before { content:"Plan · " }
+  #budgets td:nth-child(3)::before { content:"If slow · " }
+  #eval td:nth-child(2)::before { content:"A · " }
+  #eval td:nth-child(3)::before { content:"B · " }
+}
+@media print {
+  article { font-size:10.5pt; line-height:1.32 }
+  #eval, #budgets { font-size:10pt; line-height:1.29 }
+  th, td { padding:.34em .52em }
+  table { font-size:9pt; line-height:1.25 }
+}

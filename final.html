@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Answering questions with citations · System design interview</title>
+<meta name="description" content="Trace a correction on page 8 from S3 to a verified citation and test whether a second model call is worth its time and cost.">
+<link rel="stylesheet" href="whiteboard.css">
+<link rel="stylesheet" href="cloud.css">
+<link rel="stylesheet" href="final.css">
+<script defer src="final-ink.js"></script>
+<script defer src="final-runtime.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 23 20 7l6 6-16 16-8 1zM22 5l3-3q2-2 6 4l-3 4z" fill="currentColor" stroke="none"/><path d="m6 23 4 4" stroke="white"/><path d="M16 29q3-4 7-2l6-1"/></svg>System design<span> interview</span></div>
+  <nav id="scenes" aria-label="Jump to an act"></nav>
+  <div id="sources"><a href="final-retrospective.html#topology"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg>Read<span> section</span></a></div>
+  <button id="play" hidden aria-label="Play" title="Play timed walkthrough (10 minutes)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l13-8Z"/></svg>
+    <span>Play</span>
+  </button>
+  <button id="full" aria-label="Full screen" aria-pressed="false" title="Full screen"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button>
+</header>
+<main>
+  <section aria-live="polite" aria-atomic="true">
+    <div class="heading"><div id="topic">Act 01 · Topology</div><span id="status">Reported components</span></div>
+    <h1>Where would you run document Q&amp;A with citations?</h1>
+  </section>
+  <div id="camera" role="group" aria-label="Whiteboard view" hidden>
+    <button id="focus" title="Center on this step">Focus</button>
+    <button id="fit" title="Fit the whole board">Fit</button>
+    <button id="pan" title="Drag the board to explore">Pan</button>
+    <span id="gesture"></span>
+  </div>
+  <figure aria-label="Document Q&amp;A architecture and evaluation">
+    <div class="paper">
+      <div id="canvas"><svg id="drawing" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 536" role="img" aria-describedby="detail"></svg></div>
+      <div id="opening" hidden>
+        <strong>“When does the timer start in live mode?”</strong>
+        <p>Page 8 says “at launch.” During a bulk import, an editor changes it to “on the first click.”</p>
+        <p>What should yesterday’s citation open? What should a new reader see?</p>
+      </div>
+      <aside id="wire-detail" aria-label="Illustrative handoff" aria-live="polite" aria-atomic="true" hidden>
+        <div><strong></strong><span></span></div>
+        <pre><code></code></pre>
+        <p></p>
+      </aside>
+    </div>
+    <figcaption aria-live="polite" aria-atomic="true">
+      <h2 id="annotation"></h2>
+      <p id="detail"></p>
+    </figcaption>
+  </figure>
+  <noscript><a href="final-retrospective.html">Read all six acts →</a></noscript>
+  <div id="controls" hidden>
+    <button id="replay" aria-label="Replay step" title="Replay step (R)" aria-keyshortcuts="R"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 6M4 4v6h6"/></svg><span>Replay</span></button>
+    <div id="progress" role="group" aria-label="Steps in act"></div>
+    <span id="counter"></span>
+    <button id="prev" aria-label="Previous step" aria-keyshortcuts="ArrowLeft PageUp"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span>Back</span></button>
+    <button id="next" aria-keyshortcuts="ArrowRight PageDown"><span>Next</span><svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+  </div>
+</main>
+<footer><span>← → &nbsp; Step &nbsp; &nbsp; 1–6 &nbsp; Jump to act &nbsp; &nbsp; R &nbsp; Replay &nbsp; &nbsp; Shift R &nbsp; Restart act</span><div><a href="presentation.html">Process board</a> · <a href="cloud.html">Cloud board</a></div></footer>
+<noscript><style>figure,#full,footer span{display:none}main{display:block}</style></noscript>
+</body>
+</html>

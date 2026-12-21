@@ -49,3 +49,8 @@ python3 -B scripts/collect_feedback.py --check
 
 - [Cumulative deployment whiteboard](cloud.html): 18 reveals locating ingress, compute, stores, the provider boundary and rollout gates. The historical component set is marked separately from the reference topology.
 - [Infrastructure case study](cloud-retrospective.html): deployment, failure domains, capacity, budgets and release decisions.
+
+### Final interview edition (30 / 40 / 30)
+
+- [Final whiteboard](final.html): 20 retained-SVG reveals (6 deployment, 8 process/evidence, 6 budget/eval).
+- [Final written case study](final-retrospective.html). The earlier process and cloud boards and their deep links remain intact.

@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which page should a citation open? · System design interview</title>
+<meta name="description" content="Follow a corrected manual through a bulk import, a worker crash and a live question. A proposed 2022–23 design for evaluating cited answers under load.">
+<link rel="stylesheet" href="cloud-retrospective.css">
+<link rel="stylesheet" href="final-retrospective.css">
+</head>
+<body>
+<header>
+  <span><svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 9 16 2l14 7-14 7z" fill="#dce7ff"/><path d="m2 16 14 7 14-7M2 23l14 7 14-7"/></svg>System design<span> interview</span></span>
+  <a href="final.html">Whiteboard ↗</a>
+</header>
+<main>
+  <nav aria-label="Article sections">
+    <strong>In this case study</strong>
+    <a href="#topology"><span>01</span> Topology</a>
+    <a href="#failure"><span>02</span> Failure</a>
+    <a href="#intake"><span>03</span> Intake</a>
+    <a href="#evidence"><span>04</span> Evidence</a>
+    <a href="#budgets"><span>05</span> Budgets</a>
+    <a href="#eval"><span>06</span> Evaluation</a>
+  </nav>
+  <article>
+    <div class="kicker">ML system design &nbsp; / &nbsp; Document Q&amp;A</div>
+    <h1>Which page should a citation open?</h1>
+    <p class="lead">“Design a system that answers questions over large document collections, with citations.” I’d start with a reader asking when the timer starts in live mode. Page 8 says “at launch.” Halfway through a bulk import, an editor changes that to “on the first click.”</p>
+    <section id="topology">
+      <div class="kicker">01 &nbsp; Topology</div>
+      <h2>Where would you run document Q&amp;A with citations?</h2>
+
+      <h3><a href="final.html#topology/1">Start with the reported components</a></h3>
+      <p>Yesterday’s answer should still open the sentence that justified it. Once the edit is searchable, new questions should see the correction. The editor can wait for indexing if we can tell them what happened to their upload. Those assumptions give me two paths to design, each with its own clock.</p>
+      <p>The owner reported an API and Celery running on EC2 under Docker Compose, plus S3, PostgreSQL, Redis, a model API and semantic search. That inventory leaves placement and search implementation open. <strong>The manual, architecture, recovery contract, scale and evaluation below are illustrative.</strong> I’m proposing a design for 2022–23.</p>
+
+      <h3><a href="final.html#topology/2">Span two zones with one public ALB</a></h3>
+      <p>I’d put an internet-facing Application Load Balancer in public subnets in two availability zones (AZs). It takes HTTPS and sends requests to healthy stateless API replicas on private EC2. The API security group admits traffic on that listener only from the ALB. Scope each workload’s role to the objects and operations it needs.</p>
+      <p>The load balancer and spare hosts cost money even between imports. The reason to carry them is to keep taking questions when a zone fails. I’d test that assumption under load before promising availability.</p>
+
+      <h3><a href="final.html#topology/3">Keep scans off the question path</a></h3>
+      <p>Reading scans can saturate a host. Give interactive queries and asynchronous Celery workers separate private EC2 pools in each zone. Keep Compose for the small deployment and measure the cost of patching and draining those hosts. I’d consider a scheduler if we routinely lose serving capacity during maintenance.</p>
+      <figure class="topology">
+        <div class="vpc">
+          <div class="label">Proposed AWS region · VPC</div>
+          <div class="edge">Public ALB · HTTPS across A and B</div>
+          <div class="zones">
+            <div><b>AZ A</b> · Private<span>EC2 · API</span><span>EC2 · Query</span><span>EC2 · Celery</span><span class="db">RDS · Writer</span></div>
+            <div><b>AZ B</b> · Private<span>EC2 · API</span><span>EC2 · Query</span><span>EC2 · Celery</span><span class="db">RDS · Standby</span></div>
+          </div>
+          <div class="broker">Private managed Redis · job IDs</div>
+          <div class="edge">Public NAT gateway in each AZ</div>
+        </div>
+        <div class="routes">
+          <div><b>Regional S3</b>Private callers use the VPC gateway endpoint.</div>
+          <div><b>External model API</b>HTTPS via local NAT and the internet gateway.</div>
+        </div>
+        <figcaption>Separate pools buy CPU isolation. Shared Postgres connections and model quota can still make a reader wait.</figcaption>
+      </figure>
+      <p>I’d pay for a second NAT gateway to avoid routing both zones through one exit. Keep S3 traffic off that metered path. During imports, compare query slot waits, database waits and provider throttles with an idle baseline. Reserve connections and quota for questions if the two paths compete.</p>
+    </section>
+
+    <section id="failure">
+      <div class="kicker">02 &nbsp; Failure</div>
+      <h2>What survives if the writer’s zone goes dark?</h2>
+
+      <h3><a href="final.html#failure/1">Recover from the receipt</a></h3>
+      <p>Suppose the editor has receipt <code>j17</code> but the broker is empty. Can we still find page 8? S3 retains the bytes. RDS PostgreSQL owns the receipt, job, leases, results and publication. In this example, a unique key on <code>receipt(tenant_id,retry_key)</code> maps <code>(t1,k7)</code> to job <code>j17</code>. Redis carries a hint to Celery.</p>
+      <p>The outbox projection <code>(event_id,job_id,sent_at)</code> starts at <code>(e1,j17,NULL)</code>. The relay stamps it after dispatch. I’d drop the hint after that stamp. A reconciler should still find the unfinished stage in Postgres and send a fresh hint. Measure the oldest undelivered event and the delay to the next lease. Stop admission when durable headroom runs out.</p>
+
+      <h3><a href="final.html#failure/2">Take the writer’s zone out of service</a></h3>
+      <p>Use Multi-AZ RDS with one writer and a synchronous standby. I’m paying for another copy and accepting write overhead for promotion. The standby adds no serving reads. Remove the writer’s zone while the import and questions run together.</p>
+      <table>
+        <caption>What I’d record in the failure drill</caption>
+        <thead><tr><th scope="col">Fault</th><th scope="col">Response</th><th scope="col">Check</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">API drops</th><td>ALB routes to healthy targets. Retry interrupted requests by key.</td><td>Errors, p95 and duplicate receipts during the switch.</td></tr>
+          <tr><th scope="row">Writer drops</th><td>Pause acceptance and leases. Reconnect after promotion. Resolve uncertain commits by key.</td><td>Time to first write, then first reclaimed job. Reconcile every receipt.</td></tr>
+          <tr><th scope="row">One AZ left</th><td>Shed bulk work. Exercise the remaining NAT, worker slots and provider allowance.</td><td>Throttles, slot wait and time until backlog age recovers.</td></tr>
+        </tbody>
+      </table>
+      <p>Those clocks can disagree. One successful write can hide a stalled relay. A healthy API can still have no route to the model. I’d put opaque request and job IDs on the traces and keep page contents and signed URLs out of them.</p>
+
+      <h3><a href="final.html#failure/3">Decide how long the edit can wait</a></h3>
+      <p>I’d start in one region if the team can tolerate a regional pause. Ask how long readers can wait and how many recent edits they can afford to lose. Restore backups in isolation, measure both gaps and verify that receipts, object versions and active pointers agree. If we can’t account for accepted work, block the release. A second region adds replication lag, writer coordination and another environment to rehearse. I’d take on that cost if restore alone misses the agreed limits.</p>
+      <p>That drill depends on what a receipt actually means. Let’s take the corrected manual through the handoff.</p>
+    </section>
+
+    <section id="intake">
+      <div class="kicker">03 &nbsp; Intake</div>
+      <h2>When can we promise to process the correction?</h2>
+
+      <h3><a href="final.html#intake/1">Pin the bytes behind page 8</a></h3>
+      <p>For manual <code>d4</code>, authorize the editor and sign a short-lived PUT for key <code>m4</code>. The client sends the scan directly to versioned S3. To request processing, it sends <code>POST /finalize</code> with retry key <code>k7</code> and body <code>{"upload_id":"u8", "object_version":"s2"}</code>. Neither the file nor the signed URL needs another trip.</p>
+      <p>That small request costs a lookup and a <code>HEAD</code>. Recheck access, resolve upload <code>u8</code> to the authorized bucket and key, then verify version <code>s2</code>, size and checksum. A later PUT to <code>m4</code> must leave the accepted bytes unchanged.</p>
+
+      <h3><a href="final.html#intake/2">Reserve work before returning 202</a></h3>
+      <p>Look up the tenant’s retry key under lock. Recover the existing receipt for identical input and reject conflicting reuse. For a new job reserve ten unfinished pages here, counting work in service. Defer if full. Reconcile the estimate after counting pages and acquire room before exceeding it.</p>
+      <p>In that transaction save <code>revision(rev_id,doc_id,object_key,object_version)</code> as <code>(v2,d4,m4,s2)</code>. Store the version once. Insert <code>job(job_id,rev_id,status)</code> as <code>(j17,v2,queued)</code> along with the receipt and outbox event. Commit before returning <code>202</code> with <code>{"job_id":"j17","status":"queued"}</code>. The editor polls for progress. Time the receipt separately from publication.</p>
+
+      <h3><a href="final.html#intake/3">Crash on either side of commit</a></h3>
+      <p>The relay sends <code>{"job_id":"j17","stage":"extract"}</code> via Redis. Leaving out the file, prompt, access list and credentials costs Celery a Postgres lookup. Claim page 8 with <code>lease_epoch=3</code> and <code>lease_until=10:05Z</code>. Read the pinned scan, run optical character recognition (OCR) and extract spans with page coordinates and headings.</p>
+      <figure>
+        <div class="label">Kill the worker on page 8</div>
+        <div class="track"><span>Lease</span><span>Extract</span><strong>Commit</strong><span>ACK</span></div>
+        <div class="fork">
+          <div><b>Before commit</b>After expiry, a new worker may have to pay for the same extraction again.</div>
+          <div><b>After commit</b>Redelivery finds the saved result and acknowledges without another call.</div>
+        </div>
+        <figcaption>At commit check epoch 3 under lock and require database time before 10:05 UTC. Reject a stale worker even if its call succeeded.</figcaption>
+      </figure>
+      <p>Enforce <code>UNIQUE(rev_id,page,stage)</code> on results. For <code>(v2,8,extract)</code>, upsert the result, advance once and enqueue the next stage atomically. ACK after commit. Replay leaves one row. A crash before commit could still cost two 1,000-token calls for one page. Bound retries and isolate repeated failures.</p>
+
+      <h3><a href="final.html#intake/4">Find the limit in pages per minute</a></h3>
+      <p>Suppose a million documents average ten pages and two passages per page. That gives <strong>20M active passages</strong>. Sample row and index sizes, then allow space for staging and retained revisions. For throughput, count the same scanned page once at each stage and assume indexing keeps up.</p>
+      <p>OCR handles 80 pages/min and Postgres writes 90. Extraction gets 40,000 tokens/min at 1,000 tokens/page, so the pipeline tops out at <strong>40 pages/min</strong>. At 60 arrivals per minute we add 20 unfinished pages every minute. With 600 free, that’s about 30 minutes before we defer work, ignoring startup and retries.</p>
+      <p>Doubling OCR still leaves the editor waiting. Reserve admission space and extraction tokens for small edits, accepting slower bulk progress. If the oldest job keeps aging at the token ceiling, test shorter inputs against extraction accuracy or seek more quota. At this mix 60,000 tokens/min only keeps pace.</p>
+    </section>
+
+    <section id="evidence">
+      <div class="kicker">04 &nbsp; Evidence</div>
+      <h2>When does the timer start in live mode?</h2>
+
+      <h3><a href="final.html#evidence/1">Publish one complete revision</a></h3>
+      <p>Page 8 may finish before page 9. Keep v1 active. When every passage of v2 is searchable, lock <code>d4</code> and check <code>latest_rev_id=v2</code> before switching <code>active_rev_id</code> from v1 to v2 in one commit. Failure leaves v1 visible. Compare receipt-to-publication delay for edits and imports.</p>
+      <p>For question <code>q8</code>, authorize the collection and pin <code>rev_id=v2</code> and <code>access_version=7</code> in one consistent read. Keep that snapshot inside the query service. This avoids copying access lists into prompts and requires a fresh permission check before returning the answer.</p>
+
+      <h3><a href="final.html#evidence/2">Trace the live and demo lines</a></h3>
+      <p>Ask the private query pool, “When does the timer start in live mode?” In v2 the neighboring demo instructions still say “at launch.” Both lines contain “timer.” This is a useful failure case because a fluent answer can quote the wrong sentence exactly.</p>
+      <figure>
+        <div class="label">Manual · v2 · page 8</div>
+        <div class="fork">
+          <div><b>D8 · Demo mode</b>“The timer starts at launch.”</div>
+          <div><b>L8 · Live mode</b>“The timer starts on the first click.”</div>
+        </div>
+        <div class="track"><span>Retrieve</span><span>Rank</span><span>Pack</span><strong>Generate</strong></div>
+        <figcaption>Send only the question and the authorized excerpts with <code>span_id</code>, <code>mode</code> and <code>text</code>. The headings cost tokens, but without them the model can’t distinguish the two rules.</figcaption>
+      </figure>
+      <p>Suppose L8 is among ten candidates but ranks sixth and we keep five. Generation never sees it. If L8 ranks first but the prompt drops “Live mode,” the packer lost the distinction. If both labeled lines reach the model and it picks D8, examine the draft and its instructions. I’d test a comparison only for a conflict that survives packing.</p>
+
+      <h3><a href="final.html#evidence/3">Test the simplest search first</a></h3>
+      <p>Start with exact lexical retrieval in Postgres, filtering by collection and authorized revision before ranking. On labeled cases measure how often the required span appears in the first ten, survives the top five and reaches the prompt with its heading. For a single gold span the first measure is recall@10.</p>
+      <p>If “what triggers the countdown?” misses L8, compare hybrid lexical and semantic retrieval on paraphrases. For low-ranked hits, try a reranker. For clipped headings, attach the section title or widen the passage window. Change one thing at a time. Compare recall, added latency and input tokens. Bigger windows can crowd out a second required passage.</p>
+
+      <h3><a href="final.html#evidence/4">Open the cited sentence</a></h3>
+      <p>Resolve returned IDs against the supplied evidence only. Match page, offsets, mode and exact quote. If access version 7 changed, reauthorize. Deny revoked access. Store the citation <code>{"rev_id":"v2","page":8,"span_id":"L8"}</code>. Recheck permission on open and resolve the same span without shipping the scan. Withhold broken or unsupported claims. A provider timeout is an error.</p>
+      <p>Yesterday’s authorized v1 link still opens “at launch.” A new request after publication should answer <strong>“On the first click”</strong> and open L8. Asking what time of day that click happened should get an abstention. I’d carry both questions into the evaluation.</p>
+    </section>
+
+    <section id="budgets">
+      <div class="kicker">05 &nbsp; Budgets</div>
+      <h2>Can we afford a second look at conflicting evidence?</h2>
+
+      <h3><a href="final.html#budgets/1">Leave 400 ms for variation</a></h3>
+      <p>Suppose the draft can’t resolve L8 against D8. Before asking for a comparison, I’d check the remaining time. My proposed target is <strong>4 seconds at p95</strong> from arrival through the final response, both overall and within each evaluation slice.</p>
+      <table>
+        <caption>Planning envelopes for one question, across all attempts</caption>
+        <thead><tr><th scope="col">Stage</th><th scope="col">Time</th><th scope="col">If it runs long</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Edge and auth</th><td>150 ms</td><td>Trace the access lookup.</td></tr>
+          <tr><th scope="row">Retrieval</th><td>450 ms</td><td>Inspect filtering, rank and packing.</td></tr>
+          <tr><th scope="row">Slot wait</th><td>250 ms</td><td>Check bursts and quota.</td></tr>
+          <tr><th scope="row">Model</th><td>2,500 ms</td><td>Drop the optional check first.</td></tr>
+          <tr><th scope="row">Cite and return</th><td>250 ms</td><td>Trace span and access checks.</td></tr>
+          <tr><th scope="row">Total</th><td>3,600 ms</td><td>400 ms slack to target.</td></tr>
+        </tbody>
+      </table>
+      <p>Those are allowances. Adding stage p95s would mix different requests. Measure elapsed time for every request and compute the end-to-end percentile directly. For example, synthetic B request <code>q8</code> records <code>lat_ms=3900</code> and <code>citation_ok=true</code>. Omit the prompt. That single duration says nothing about the tail. Count timeouts separately. If conflicts alone miss, look at those slow traces. Test extra slots within quota if waiting explains the miss. If generation dominates, narrow the comparison rule.</p>
+
+      <h3><a href="final.html#budgets/2">Charge every attempt to the question</a></h3>
+      <p>Reserve the prompt and maximum output before each attempt. Charge actual input and output, including retries, to one <strong>2,000-token question limit</strong>. For <code>q8</code>, attempt 1 uses 1,000 input and 200 output tokens. Attempt 2 adds 500 input and 100 output, bringing the total to 1,800. Keep the remaining 200 unspent. Extraction runs on a separate per-minute allowance.</p>
+      <p>Only ask for a comparison when both passages survived and their applicability remains unclear. Require a slot and a time estimate that leaves room for verification. Two sequential calls at a two-second mean would consume the whole target before search and citation checks. If we can’t resolve the conflict safely, abstain.</p>
+
+      <h3><a href="final.html#budgets/3">Size for the mean, then test bursts</a></h3>
+      <p>Assume 10 questions/s with one draft each and a comparison on one in five. That’s 12 calls/s. At two seconds of mean service, expect <strong>24 concurrent calls on average</strong> against a proposed cap of 32 across both zones. Replay bursts and the AZ drill. Evenly splitting those slots would leave only 16 on one side.</p>
+      <p>Over the same interval allocate standing EC2, database, broker and networking costs by reserved capacity. Add metered storage, traffic and model charges once, using the actual input and output rates. Include failures, retries and refusals in spend.</p>
+      <dl class="cost">
+        <dt>Cost per accepted page</dt><dd>Intake spend ÷ distinct revision pages accepted. Report completion alongside it.</dd>
+        <dt>Cost per supported answer</dt><dd>Query spend ÷ questions answered with full support. Report refusal rate alongside it.</dd>
+      </dl>
+    </section>
+
+    <section id="eval">
+      <div class="kicker">06 &nbsp; Evaluation</div>
+      <h2>Would you enable the conflict check?</h2>
+
+      <h3><a href="final.html#eval/1">Pair the same held-out cases</a></h3>
+      <p>Would the second call help readers enough to justify its cost? A drafts once. B adds at most one comparison under the same limits. Split by case before tuning. Keep related manuals, revisions and paraphrases together so the holdout can’t leak into prompt choices.</p>
+      <p>For each pair freeze the question, access scope, published snapshot, ranked passages, packed context and arrival time. Replay the same load separately. Include clean text, noisy scans, conflicting headings and unanswerable questions like the missing clock time. In a separate diagnostic, remove L8 and then restore it. A system relying on the demo line should fail that test.</p>
+
+      <h3><a href="final.html#eval/2">Check the quote, then the claim</a></h3>
+      <p>First verify each ID and exact quote mechanically. Then hide the variant and ask human reviewers whether each claim follows from the quoted span, which required facts are missing and whether abstention was warranted. An exact D8 quote for live mode fails support. If we use an LLM grader, calibrate it by slice against human labels and send disagreements to people for adjudication.</p>
+
+      <h3><a href="final.html#eval/3">Hold B despite four more supported answers</a></h3>
+      <p><strong>Synthetic decision example.</strong> Require fewer false refusals without regressions in other slices, no unsafe answers or lost accepted jobs, at most 2,000 tokens per question and p95 at or below four seconds in every slice. Set operating limits for errors, queue age and spend before a live test.</p>
+      <table>
+        <caption>100 paired questions · illustrative outcomes only</caption>
+        <thead><tr><th scope="col">Measure</th><th scope="col">A · Draft</th><th scope="col">B · Conditional check</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Supported</th><td>74/80 answerable</td><td>78/80 answerable</td></tr>
+          <tr><th scope="row">By slice</th><td>40/40 clean, 20/20 noisy, 14/20 conflict</td><td>40/40 clean, 20/20 noisy, 18/20 conflict</td></tr>
+          <tr><th scope="row">False refusals</th><td>6/80</td><td>2/80</td></tr>
+          <tr><th scope="row">Unsupported</th><td>0/74 answers</td><td>0/78 answers</td></tr>
+          <tr><th scope="row">Correct refusals</th><td>20/20 unanswerable</td><td>20/20 unanswerable</td></tr>
+          <tr><th scope="row">Tokens</th><td>120,000 total · 1,200 per question</td><td>132,000 total · 1,320 per question</td></tr>
+          <tr><th scope="row">Overall p95</th><td>3.2 s</td><td>3.8 s</td></tr>
+          <tr><th scope="row">Conflict p95</th><td>3.4 s</td><td><strong>4.3 s · Hold B</strong></td></tr>
+        </tbody>
+      </table>
+      <p>Sum both token counters across attempts. Assume no errors, 100 drafts at 1,200 tokens including refusals, and 20 extra checks at 600 each for B. B recovers four conflict answers and loses none. Tokens per supported answer rise from about 1,622 to 1,692. The overall p95 passes, but the affected slice misses by 300 ms. Keep A. With just 20 conflicts, inspect the slow pairs and repeat on a larger fresh holdout before drawing a conclusion about the tail.</p>
+      <p>Only after the gates pass would I shadow under isolated quota without user output or publication writes, then canary a small cohort. Halt on a breach, especially an unsafe answer or lost job. Restore the known answer configuration, reconcile receipts and keep all accepted work, file versions, committed results and published pointers. The editor’s correction survives the rollback.</p>
+    </section>
+  </article>
+</main>
+<footer><a href="#topology">↑ Back to topology</a><a href="final.html">Open the whiteboard ↗</a></footer>
+</body>
+</html>

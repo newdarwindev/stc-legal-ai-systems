@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Answering questions with citations · System design interview</title>
 <meta name="description" content="Follow one citation from a manual to a live answer. Size the index, trace a correction through a busy queue and decide where to add capacity.">
+<script>
+  // Keep every existing entry fragment; an unqualified visit opens the final edition.
+  if (!location.hash) {
+    const target = new URL("final.html", location.href);
+    target.search = location.search;
+    location.replace(target.href);
+  }
+</script>
 <script src="routes.js"></script>
 <link rel="stylesheet" href="whiteboard.css">
 <script defer src="ink.js"></script>
@@ -44,7 +52,7 @@
     <button id="next" aria-keyshortcuts="ArrowRight PageDown"><span>Next</span><svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
   </div>
 </main>
-<footer><span>← → &nbsp; Step &nbsp; &nbsp; 1–6 &nbsp; Jump to act &nbsp; &nbsp; R &nbsp; Replay &nbsp; &nbsp; Shift R &nbsp; Restart act</span><div><a href="cloud.html">Cloud deployment board</a> · <a href="history.html">Archive</a></div></footer>
+<footer><span>← → &nbsp; Step &nbsp; &nbsp; 1–6 &nbsp; Jump to act &nbsp; &nbsp; R &nbsp; Replay &nbsp; &nbsp; Shift R &nbsp; Restart act</span><div><a href="final.html">Final interview</a> · <a href="cloud.html">Cloud deployment board</a> · <a href="history.html">Archive</a></div></footer>
 <noscript><style>figure,#full,footer span{display:none}main{display:block}</style></noscript>
 </body>
 </html>
