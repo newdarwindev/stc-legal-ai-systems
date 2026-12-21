@@ -2,7 +2,7 @@
   // These IDs also anchor the companion article. Each step owns one SVG group.
   const acts = [
     ["topology","Topology","Where would you run document Q&A with citations?",[
-      [1,"Start with the reported components","The owner reported API and Celery on EC2 with Docker Compose, S3, PostgreSQL, Redis, a model API and semantic search. Placement is unknown. The manual is an example."],
+      [1,"Start with the reported components","The owner reported API and Celery on EC2 with Docker Compose, S3, PostgreSQL, Redis, a model API and semantic search. PaddleOCR was reported; exact builds and vector backend are unknown. From here, late-2022 versions illustrate choices, not deployment claims."],
       [2,"Span two zones with one public ALB","For a 2022–23 design, pay for a public ALB and spare private EC2 capacity in two zones. Accept only ALB traffic at the API listener. Scope roles by workload. Test requests during a zone loss."],
       [3,"Keep scans off the question path","Separate query and Celery pools cost idle EC2 hours. Watch shared DB waits and provider throttles. Use an S3 gateway endpoint for files and a public NAT per zone for model traffic."]
     ]],
@@ -14,23 +14,23 @@
     ["intake","Intake","When can we promise to process the correction?",[
       [7,"Pin the bytes behind page 8","Sign a short-lived PUT for one authorized key. The client uploads directly. Verify S3 version s2 by HEAD. Workers read s2 even after another PUT."],
       [8,"Reserve work before returning 202","Reserve space or defer. Commit all four rows in Postgres. A retry with key k7 and the same input recovers j17, even if the reply was lost."],
-      [9,"Crash on either side of commit","Celery claims page 8 at epoch 3. Verify the lease before writing. A crash before commit can cost a second call. After commit, redelivery skips extraction."],
-      [10,"Find the limit in pages per minute","1M manuals × 10 pages × 2 passages gives 20M passages. At 1k tokens/page, 40k tokens/min limits extraction to 40 pages/min. Reserve quota for edits. More OCR leaves that limit intact."]
+      [9,"Crash on either side of commit","In this reference, Celery 5.2.7 claims page 8 at epoch 3. Verify the lease before writing. A crash before commit can cost a second call. After commit, redelivery skips extraction."],
+      [10,"Find the limit in pages per minute","1M manuals × 10 pages × 2 passages gives 20M passages. PaddleOCR 2.6.0.1 can feed a text-davinci-002 completion in the 2022 example. At 1k tokens/page, 40k tokens/min caps extraction at 40 pages/min."]
     ]],
     ["evidence","Evidence","When does the timer start in live mode?",[
       [11,"Publish one complete revision","Once all of v2 is searchable, switch the pointer atomically if it’s still the newest edit. Measure receipt to publication. Authorize the reader and pin the published IDs before retrieval."],
-      [12,"Trace the live and demo lines","Both say “timer.” If the live span drops from rank 6 at a top-five cutoff, fix ranking. If packing strips its heading, restore context. If both survive, inspect the generated claim."],
-      [13,"Test the simplest search first","Start with exact text search on allowed revisions. Measure recall at ten for paraphrases. Try hybrid search for misses, reranking for low placement or a wider window for missing headings."],
+      [12,"Trace the live and demo lines","With spaCy 3.4.4, split on sentences inside each section and keep its heading. If L8 finishes sixth and we pack five, fix ranking. If its heading vanished, fix packing."],
+      [13,"Test the simplest search first","Start with PostgreSQL 14.6 full-text search. For paraphrase misses, compare 384-D MiniLM in pgvector 0.3.2 with the lexical baseline. Faiss 1.7.3 is the local exact-search alternative."],
       [14,"Open the cited sentence","Resolve the supplied span ID and exact quote. Recheck access. Yesterday’s v1 link still says “at launch.” A new v2 answer needs the live heading and “first click.” Abstain if unsupported."]
     ]],
     ["budgets","Budgets","Can we afford a second look at conflicting evidence?",[
       [15,"Leave 400 ms for variation","Plan 3,600 ms across five stages. Measure p95 end to end and by slice. Stage percentiles don’t add. If conflicts miss 4 s, trace slot wait and generation separately."],
-      [16,"Charge every attempt to the question","Reserve input and maximum output for every attempt. Compare once if time and a slot remain. Allow time to verify. Abstain on unresolved conflicts."],
+      [16,"Charge every attempt to the question","Charge all input and output across attempts. The reported GPT-3.5 Turbo / GPT-4 split belongs to 2023. Compare only when time, tokens and a slot remain."],
       [17,"Size for the mean, then test bursts","At 10 questions/s and 1.2 calls each, a 2 s mean gives 24 busy slots out of 32. Replay bursts and zone loss. Divide all query spend, including retries and refusals, by supported answers."]
     ]],
     ["eval","Evaluation","Would you enable the conflict check?",[
-      [18,"Pair the same held-out cases","A drafts once. B can compare conflicts. Hold out whole manual families. Replay identical questions, access, revisions, passages and arrivals. Include noisy scans and a missing clock time."],
-      [19,"Check the quote, then the claim","A real demo quote can give the wrong live answer. Match IDs and quotes. Use blind human review for support, omissions and refusals. Calibrate any model grader and have people settle disputes."],
+      [18,"Pair the same held-out cases","A drafts once. B can compare conflicts. Hold out whole manual families. With ir-measures 0.3.1, score recall@10 and nDCG@10; replay the same cases and load."],
+      [19,"Check the quote, then the claim","Use pytest 7.2.0 for ID and quote checks, then blind humans for claim support. A 2023 GPT-4 judge may triage after calibration; people settle disagreements."],
       [20,"Hold B despite four more supported answers","B fixes four refusals but misses conflict p95 by 300 ms. Retest before shadow or canary. An unsafe answer or lost job vetoes release. Roll back the configuration and keep accepted work."]
     ]]
   ];

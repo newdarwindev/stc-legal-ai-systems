@@ -155,6 +155,10 @@ function inspect({n,watching}) {
     assert.ok(vtt.startsWith("WEBVTT\n\n"));
     assert.equal(vtt.match(/ --> /g).length,20);
     for (const caption of captions) assert.ok(vtt.includes(caption));
+    for (const pin of ["text-davinci-002","spaCy 3.4.4","pgvector 0.3.2","ir-measures 0.3.1","pytest 7.2.0"]) {
+      assert.ok(vtt.includes(pin), "missing spoken pin " + pin);
+    }
+
     assert.equal(await p.locator("#ticks .chapter").count(),5);
     await click("cc");
     assert.ok(await p.locator("#caption").isHidden());
@@ -185,6 +189,21 @@ function inspect({n,watching}) {
       await click("full");
       await p.waitForFunction(()=>!document.fullscreenElement);
       console.log("Fullscreen enter/exit passed");
+    }
+
+    // Source-backed historical pins are readable without changing the retained drawing.
+    for (const [width,height] of [[320,568],[1366,768]]) {
+      await p.setViewportSize({width,height});
+      await p.goto(board+"#evidence/3");
+      assert.match(await p.locator("#detail").innerText(),/PostgreSQL 14\.6.*pgvector 0\.3\.2.*Faiss 1\.7\.3/);
+      await p.getByRole("link",{name:"2022–23 tool versions"}).click();
+      assert.equal(new URL(p.url()).hash,"#tooling");
+      const tooling=await p.locator("#tooling").innerText();
+      assert.match(tooling,/exact installed versions.*not established/);
+      assert.match(tooling,/384-D.*1,536-D/s);
+      assert.match(tooling,/March 2023 model and judge options/);
+      assert.match(await p.locator("#evidence").innerText(),/exceeds the stock 1,024-dimension limit/);
+      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     }
     await p.emulateMedia({reducedMotion:"reduce"});
     await p.goto(watch+fragments[15]);
