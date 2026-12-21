@@ -8,8 +8,8 @@ function beat(pages,title,scope,fields,check,detail){
 }
 const stories = {
   s01:[
-    beat("4/1 8/11 4/2 4/10 12/1 4/8","EC2 boundary · scan → page facts","Owner-reported stack · reconstructed paths",
-      {owner:"sole engineer · pipeline end to end","2022":"OCR + NLP start inferred","2023":"daily use by year end",reported:"semantic search · 10k+ pages",design:"job protocol + placement inferred"},
+    beat("4/1 8/11 4/2 4/10 12/1 4/8","From scans to page facts on EC2","Owner-reported stack · reconstructed paths",
+      {owner:"sole engineer · pipeline end to end","2022":"OCR + NLP start inferred","2023":"daily use by year end",reported:"S3 · 10k+ pages · semantic search",design:"job protocol + placement inferred",output:"PaddleOCR → PostgreSQL · proposed flow"},
       "I built the pipeline end to end. The job protocol and host layout are reconstructed.",
       "V4 reports end-to-end ownership and the stack. The exact 2022 baseline, host layout, recovery protocol and rollout dates are reconstructed or unknown. The API persists the job before replying. Slide 02 expands that write."),
     beat("5/2 12/1 4/8","Batch barrier on the last scan","Synthetic · 43-page excerpt",
@@ -234,10 +234,13 @@ function anchorOption(select, value, label){
 const frames=slides.flatMap((slide,i)=>stories[slide.id].map((data,j)=>({
   slide,i,j,data,hash:"#"+slide.id+(j ? "-"+(j+1) : "")
 })));
-function render(index){
+function render(index,previewOnly=false,play=true){
   const {slide,i,j,data}=frames[index];
   const previous=frames[active]?.slide;
-  active=index;
+  const from=active;
+  play=play && from>=0 && from!==index;
+  if(!previewOnly)active=index;
+  progress(index,play);
   const {pages,title,scope,fields,check,detail}=data;
   $("chapter").textContent=slide.id.slice(1)+" / "+slide.tag;
   $("title").textContent=title;
@@ -288,14 +291,22 @@ function render(index){
     if(i===k)button.setAttribute("aria-current","true");
     else button.removeAttribute("aria-current");
   });
-  if(previous!==slide){
+  if(!previewOnly && previous!==slide){
     const select=$("anchor");
     select.replaceChildren();
     anchorOption(select,"slide:"+slide.id,"Slide "+(i+1)+" · "+slide.tag);
     if(previous) anchorOption(select,"transition:"+previous.id+"--"+slide.id,"Transition · "+previous.tag+" → "+slide.tag);
     resetDraft();
   }
-  drawScene(index);
+  drawScene(index,play);
+  if(play){
+    const direction=Math.sign(index-from);
+    enter($("diagram"),direction*18,0);
+    enter($("title"),direction*16,0);
+    // The notes wrapper dissolves into the grid when both text columns are open.
+    if($("notes").getBoundingClientRect().width)enter($("notes"),direction*22,0);
+    else for(const id of ["story","qa","evidence"])enter($(id),direction*16,0);
+  }
 }
 
 const preference=globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -303,6 +314,7 @@ let motion=!preference?.matches;
 const panels={s:"story",d:"visual",q:"qa",e:"evidence"};
 const interview=["d","q"];
 const enabled=new Set(interview);
+
 function syncLayers(){
   for(const [key,id] of Object.entries(panels)){
     const show=enabled.has(key);
@@ -310,45 +322,129 @@ function syncLayers(){
     $("toggle-"+key).setAttribute("aria-pressed",String(show));
   }
   $("pause").hidden=enabled.size!==0;
+  $("solo").hidden=enabled.size===1;
   const canReplay=motion && enabled.has("d");
   if(!canReplay && document.activeElement===$("replay"))$("deck").focus({preventScroll:true});
   $("replay").disabled=!canReplay;
 }
+function stageFocus(){
+  $("deck").focus({preventScroll:true});
+}
 function changeLayers(key){
   const hadDiagram=enabled.has("d");
-  if(key==="0"){
+  const old=new Map(["title","visual","story","qa","evidence","pause"].map(id=>
+    [id,$(id).getBoundingClientRect()]));
+  if(key==="0" || key==="1"){
     enabled.clear();
-    for(const layer of interview)enabled.add(layer);
+    for(const layer of key==="1"?["s"]:interview)enabled.add(layer);
   }else if(!enabled.delete(key))enabled.add(key);
-  // Restore stage focus before removing a focused link or recovery button.
   const focused=document.activeElement;
-  if(focused===$("resume") || (!enabled.has("e") && focused?.closest("#evidence")))
-    $("deck").focus({preventScroll:true});
+  if(focused===$("resume") || focused===$("solo") ||
+     Object.entries(panels).some(([k,id])=>!enabled.has(k) && focused?.closest("#"+id)))stageFocus();
   syncLayers();
   if(hadDiagram!==enabled.has("d"))drawScene(active);
+  else if(key==="0" && point>=0)inspect(-1);
   revealStage();
+  // Reframe within the final bounds so arriving text never crosses
+  // adjacent labels or the controls, even when reversing a shortcut.
+  if(!motion)return;
+  for(const [id,before] of old){
+    const el=$(id);
+    for(const a of el.getAnimations())a.cancel();
+    const after=el.getBoundingClientRect();
+    if(!after.width || (before.left===after.left && before.top===after.top && before.width===after.width))continue;
+    el.animate([{scale:before.width ? .99 : .965,opacity:before.width ? .92 : .45},{scale:1,opacity:1}],
+      {duration:225,easing:"cubic-bezier(.2,.75,.2,1)"});
+  }
+}
+function enter(el,x,y,opacity=.69){
+  if(!motion || el.hidden)return;
+  for(const a of el.getAnimations())a.cancel();
+  el.animate([{translate:x+"px "+y+"px",opacity},{translate:"0 0",opacity:1}],
+    {duration:240,easing:"cubic-bezier(.2,.75,.2,1)"});
 }
 for(const key of Object.keys(panels))
   $("toggle-"+key).addEventListener("click",()=>changeLayers(key));
 $("resume").addEventListener("click",()=>changeLayers("0"));
+$("solo").addEventListener("click",()=>changeLayers("1"));
 const guide=$("guide");
 $("shortcuts").addEventListener("click",()=>guide.showModal());
 $("close-guide").addEventListener("click",()=>guide.close());
-guide.addEventListener("close",()=>$("deck").focus({preventScroll:true}));
+guide.addEventListener("close",stageFocus);
 function setMotion(on){
   motion=on;
   $("motion").setAttribute("aria-pressed",String(on));
   syncLayers();
-  if(!on)for(const anim of $("deck").getAnimations?.({subtree:true}) || [])anim.cancel();
+  if(!on)for(const anim of $("deck").getAnimations({subtree:true}))anim.cancel();
 }
-function drawScene(index){
+
+let point=-1;
+const points=[0,1,2].map(n=>$("point-"+n));
+function inspect(n,index=active,animate=true){
+  const items=windowsByStep[index],fields=frames[index].data.fields;
+  const wasInspecting=point>=0;
+  point=n;
+  points.forEach((button,k)=>{
+    button.textContent=items[k][0];
+    button.setAttribute("aria-pressed",String(n===k));
+    button.setAttribute("aria-controls","diagram");
+  });
+  // Inspect the final state, even if the trace was still playing.
+  const camera=$("camera"),spot=$("spot"),tween=motion && animate;
+  const from=tween ? [camera,spot].map(el=>getComputedStyle(el).transform) : [];
+  for(const a of camera.getAnimations({subtree:true}))a.cancel();
+  for(const a of $("playhead").getAnimations())a.cancel();
+  $("visual").classList.toggle("inspecting",n>=0);
+  const key=items[n]?.[1];
+  $("trace-info").textContent=n<0?"Event trace":key+" · "+fields[key];
+  for(const [i,field] of Object.keys(fields).entries()){
+    for(const offset of [0,1])$("fields").children[i*2+offset].classList.toggle("selected",field===key);
+  }
+  let pose="none";
+  if(n>=0){
+    const [,,x,y,w,h]=items[n];
+    // Wide rows stay registered to the whole chart. For a close-up,
+    // centre the selected detail and mask cut-off neighbouring labels.
+    const fit=Math.min(1.5,520/(w+4),360/(h+4));
+    const closeUp=fit>1.1;
+    const scale=closeUp ? fit : 1;
+    const tx=closeUp ? 260-(x+w/2)*scale : 0;
+    const ty=closeUp ? 180-(y+h/2)*scale : 0;
+    $("shade").style.opacity=closeUp ? 1 : .72;
+    pose="translate("+tx+"px,"+ty+"px) scale("+scale+")";
+    spot.style.transform="translate("+x+"px,"+y+"px) scale("+w/100+","+h/100+")";
+    $("target").setAttribute("rx",600/w);
+    $("target").setAttribute("ry",600/h);
+  }
+  camera.style.transform=pose;
+  if(!tween)return;
+  const timing={duration:310,easing:"cubic-bezier(.25,.7,.2,1)"};
+  camera.animate([{transform:from[0]},{transform:pose}],timing);
+  if(wasInspecting && n>=0)
+    spot.animate([{transform:from[1]},{transform:spot.style.transform}],timing);
+  else spot.animate([{opacity:wasInspecting?1:0},{opacity:n>=0?1:0}],{duration:160});
+  enter($("trace-info"),0,6);
+}
+function cycle(){inspect(point===2?-1:point+1)}
+points.forEach((button,k)=>button.addEventListener("click",()=>inspect(point===k?-1:k)));
+$("focus").addEventListener("click",cycle);
+function drawScene(index,play=true){
   const {data,i,j}=frames[index];
-  const trace=illustrate(i,j,motion && enabled.has("d"));
+  inspect(-1,index,false);
+  const running=play && motion && enabled.has("d");
+  const trace=illustrate(i,j,running);
+  if(running){
+    // Use the last actual event, including its delay. No timers or slide advance.
+    const marks=$("graph").getAnimations({subtree:true});
+    const duration=Math.max(0,...marks.map(a=>a.effect.getComputedTiming().endTime));
+    if(duration)$("playhead").animate([{scale:"0 1"},{scale:"1 1"}],{duration,easing:"linear"});
+  }
   $("diagram-title").textContent=data.title;
   $("diagram-summary").textContent=trace;
   $("diagram-text-body").textContent=trace;
 }
-function move(index){
+
+function move(index,play=true){
   if(!frames[index] || (index===active && location.hash===frames[index].hash))return;
   const hash=frames[index].hash;
   try {
@@ -357,7 +453,7 @@ function move(index){
     // Local viewers may reject History API writes.
     location.hash=hash;
   }
-  render(index);
+  render(index,false,play);
   revealStage();
 }
 function revealStage(){
@@ -365,21 +461,120 @@ function revealStage(){
     $("deck").scrollIntoView({behavior:"instant"});
 }
 function restore(){
+  cancelSeek();
   if(location.hash==="#comments" && active>=0)return;
   const index=Math.max(0,frames.findIndex(f=>f.hash===location.hash));
-  if(index!==active)render(index);
+  if(index!==active){
+    render(index);
+    if(location.hash!=="#comments")revealStage();
+  }
 }
 slides.forEach((s,i)=>{
   const li=document.createElement("li"),b=document.createElement("button");
   b.type="button";
-  const number=document.createElement("span");
+  const number=document.createElement("span"),label=document.createElement("span");
   number.textContent=String(i+1).padStart(2,"0");
+  label.textContent=s.tag;
   b.append(number);
+  b.append(label);
   b.title=s.tag;
   b.setAttribute("aria-label","Slide "+(i+1)+": "+s.tag);
   b.addEventListener("click",()=>move(frames.findIndex(f=>f.slide===s)));
   li.append(b);
   $("rail").append(li);
+});
+const scrub=$("scrub");
+const ticks=frames.map(()=>{
+  const tick=document.createElement("span");
+  $("track").append(tick);
+  return tick;
+});
+const steps=ticks.slice(0,4).map(()=>{
+  const step=document.createElement("span");
+  $("steps").append(step);
+  return step;
+});
+function progress(index,play){
+  const {slide,j,data}=frames[index];
+  $("number").textContent=String(index+1).padStart(2,"0");
+  $("position").textContent="Step "+(j+1)+"/4";
+  steps.forEach((el,k)=>el.classList.toggle("done",k<=j));
+  ticks.forEach((el,k)=>el.classList.toggle("done",k<=index));
+  scrub.setAttribute("aria-valuenow",String(index+1));
+  scrub.setAttribute("aria-valuetext",(index+1)+" of 32 · "+slide.tag+" · "+data.title);
+  const thumb=$("thumb");
+  const before=play && motion ? thumb.getBoundingClientRect().left : 0;
+  for(const a of thumb.getAnimations())a.cancel();
+  thumb.style.left=(index+.5)*100/frames.length+"%";
+  if(play && motion)enter(thumb,before-thumb.getBoundingClientRect().left,0,1);
+}
+function atPointer(e){
+  const {left,width}=scrub.getBoundingClientRect();
+  return Math.max(0,Math.min(frames.length-1,Math.floor((e.clientX-left)*frames.length/width)));
+}
+let drag=null;
+function preview(e){
+  const index=atPointer(e);
+  if(drag){
+    if(drag.index!==index){
+      drag.index=index;
+      render(index,true,false);
+    }
+    return;
+  }
+  const tip=$("preview");
+  if(!tip.hidden && tip.dataset.index===String(index))return;
+  tip.dataset.index=String(index);
+  tip.textContent=String(index+1).padStart(2,"0")+" · "+frames[index].data.title;
+  tip.hidden=false;
+  const width=tip.offsetWidth;
+  tip.style.left="clamp(0px, "+(index+.5)*100/frames.length+"% - "+width/2+"px, 100% - "+width+"px)";
+}
+function cancelSeek(){
+  $("preview").hidden=true;
+  if(!drag)return;
+  const {index,focus}=drag;
+  drag=null;
+  if(index!==active)render(active,true,false);
+  if(focus>=0)inspect(focus,active,false);
+}
+scrub.addEventListener("pointerdown",e=>{
+  if(!e.isPrimary || e.button!==0 || drag)return;
+  e.preventDefault();
+  scrub.setPointerCapture(e.pointerId);
+  $("preview").hidden=true;
+  drag={id:e.pointerId,index:active,focus:point};
+  for(const a of $("deck").getAnimations({subtree:true}))a.cancel();
+  preview(e);
+});
+scrub.addEventListener("pointermove",e=>{
+  if(drag?drag.id===e.pointerId:e.pointerType==="mouse")preview(e);
+});
+scrub.addEventListener("pointerleave",()=>{if(!drag)$("preview").hidden=true});
+scrub.addEventListener("pointercancel",cancelSeek);
+scrub.addEventListener("lostpointercapture",cancelSeek);
+addEventListener("blur",cancelSeek);
+scrub.addEventListener("pointerup",e=>{
+  if(drag?.id!==e.pointerId)return;
+  const index=atPointer(e);
+  if(index===active)cancelSeek();
+  else {
+    drag=null;
+    $("preview").hidden=true;
+    // Commit the still preview without rolling back to the start of the trace.
+    move(index,false);
+  }
+  stageFocus();
+});
+scrub.addEventListener("keydown",e=>{
+  if(e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing || drag)return;
+  if(e.key==="Escape" || e.key==="Enter"){e.preventDefault();stageFocus();return}
+  const next={ArrowLeft:active-1,ArrowRight:active+1,ArrowUp:active+1,ArrowDown:active-1,
+    Home:0,End:frames.length-1,PageUp:active-4,PageDown:active+4}[e.key];
+  if(Number.isInteger(next)){
+    e.preventDefault();
+    move(Math.min(frames.length-1,Math.max(0,next)));
+  }
 });
 $("prev").addEventListener("click",()=>move(active-1));
 $("next").addEventListener("click",()=>move(active+1));
@@ -387,6 +582,11 @@ function resetChapter(){move(active-frames[active].j)}
 addEventListener("keydown",e=>{
   if(e.defaultPrevented || e.repeat || e.isComposing || e.altKey || e.metaKey || e.ctrlKey ||
      (e.shiftKey && e.key!=="?"))return;
+  $("preview").hidden=true;
+  if(drag){
+    if(e.key==="Escape"){e.preventDefault();cancelSeek()}
+    return;
+  }
   if(guide.open){
     if(e.key==="?"){e.preventDefault();guide.close()}
     return;
@@ -394,12 +594,15 @@ addEventListener("keydown",e=>{
   if(e.target.closest?.("input,select,textarea,[contenteditable],[role=textbox],[role=slider],#comments,details,summary"))return;
   const key=e.key.toLowerCase();
   if(key==="?"){e.preventDefault();guide.showModal();return}
-  if(Object.hasOwn(panels,key) || key==="0"){
+  if(key==="escape" && point>=0){e.preventDefault();inspect(-1);return}
+  if(Object.hasOwn(panels,key) || key==="0" || key==="1"){
     e.preventDefault();
     changeLayers(key);
     return;
   }
   if(e.target.closest?.("button,a,[role=button]"))return;
+  if(key==="t"){e.preventDefault();scrub.focus();return}
+  if(key==="f" && enabled.has("d")){e.preventDefault();cycle();return}
   if(key==="r"){e.preventDefault();resetChapter();return}
   if(key==="p" && !$("replay").disabled){e.preventDefault();drawScene(active);return}
   const index=({ArrowLeft:active-1,ArrowRight:active+1,PageUp:active-1,PageDown:active+1,Home:0,End:frames.length-1})[e.key];
@@ -411,12 +614,10 @@ $("jump").addEventListener("click",e=>{
   $("anchor").focus();
   $("comments").scrollIntoView();
 });
+$("return").addEventListener("click",()=>{stageFocus();revealStage()});
 setMotion(motion);
 preference?.addEventListener?.("change",()=>{setMotion(!preference.matches)});
-$("motion").addEventListener("click",()=>{
-  setMotion(!motion);
-  if(motion)drawScene(active);
-});
+$("motion").addEventListener("click",()=>setMotion(!motion));
 $("replay").addEventListener("click",()=>{drawScene(active)});
 // Pointer navigation should allow the next arrow key. Keep keyboard focus for Tab users.
 $("deck").addEventListener("click",e=>{

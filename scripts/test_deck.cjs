@@ -7,6 +7,7 @@ const anchors = JSON.parse(read("anchors.json"));
 const timeline = JSON.parse(read("archive/timeline.json"));
 class Element {
   children=[];
+  style={};
   effects=[];
   animate(frames,options){this.effects.push({frames,options})}
   getAnimations(){return []}

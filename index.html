@@ -14,34 +14,73 @@
 <noscript><style>.deck,#comments,#diagram-text{display:none}</style><p>JavaScript required. <a href="archive/index.html">Open the PDF archive</a></p></noscript>
 <section id="deck" class="deck" aria-label="System design whiteboard" tabindex="-1">
   <header>
-    <span id="chapter"></span>
-    <span class="era">STC Legal AI · 2022–23</span>
-    <button id="motion" aria-pressed="true" type="button" aria-label="Scene motion">Motion</button>
-    <a href="archive/index.html">Archive</a>
-    <a href="#comments" id="jump">Feedback</a>
+    <div class="brand">
+      <svg width="32" height="34" viewBox="0 0 32 34" aria-hidden="true">
+        <path fill="#1934b8" d="M1 23l15-8 15 8-15 8z"/>
+        <path fill="#365eff" stroke="white" stroke-width="1.5" d="M0 17l16-8.5L32 17l-16 8.5z"/>
+        <path fill="#365eff" stroke="white" stroke-width="1.5" d="M0 10.5L16 2l16 8.5L16 19z"/>
+      </svg>
+      STC Legal AI <span class="era">2022–23</span>
+    </div>
+    <div id="layers" role="group" aria-label="Presentation layers">
+      <button type="button" id="toggle-s" aria-controls="story" aria-keyshortcuts="S" aria-label="Story" aria-pressed="false"><kbd>S</kbd>Story</button>
+      <button type="button" id="toggle-d" aria-controls="visual" aria-keyshortcuts="D" aria-label="Diagram" aria-pressed="true"><kbd>D</kbd>Diagram</button>
+      <button type="button" id="toggle-q" aria-controls="qa" aria-keyshortcuts="Q" aria-label="Interview Q&amp;A" aria-pressed="true"><kbd>Q</kbd>Q&amp;A</button>
+      <button type="button" id="toggle-e" aria-controls="evidence" aria-keyshortcuts="E" aria-label="Evidence and assumptions" aria-pressed="false"><kbd>E</kbd>Evidence</button>
+    </div>
+    <div class="tools">
+      <button id="motion" aria-pressed="true" type="button" aria-label="Scene motion" title="Toggle motion"><span>Motion</span></button>
+      <a href="archive/index.html" aria-label="Archive" title="Archive">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v5H3zM5 9v11h14V9m-9 4h4"/></svg><span>Archive</span>
+      </a>
+      <a href="#comments" id="jump" aria-label="Feedback" title="Feedback">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 012 2v10a2 2 0 01-2 2h-9l-6 4V6a2 2 0 012-2Z M9 9h7m-7 4h4"/></svg><span>Feedback</span>
+      </a>
+      <button type="button" id="shortcuts" aria-label="Keyboard help" aria-haspopup="dialog" aria-keyshortcuts="?" title="Keyboard help (?)"><kbd>?</kbd></button>
+    </div>
   </header>
-  <div id="layers" role="group" aria-label="Presentation layers">
-    <button type="button" id="toggle-s" aria-controls="story" aria-keyshortcuts="S" aria-label="Story" aria-pressed="false"><kbd>S</kbd>Story</button>
-    <button type="button" id="toggle-d" aria-controls="visual" aria-keyshortcuts="D" aria-label="Diagram" aria-pressed="true"><kbd>D</kbd>Diagram</button>
-    <button type="button" id="toggle-q" aria-controls="qa" aria-keyshortcuts="Q" aria-label="Interview Q&amp;A" aria-pressed="true"><kbd>Q</kbd>Q&amp;A</button>
-    <button type="button" id="toggle-e" aria-controls="evidence" aria-keyshortcuts="E" aria-label="Evidence and assumptions" aria-pressed="false"><kbd>E</kbd>Evidence</button>
-    <button type="button" id="shortcuts" aria-label="Keyboard help" aria-haspopup="dialog" aria-keyshortcuts="?"><kbd>?</kbd><span>Shortcuts</span></button>
-  </div>
   <div class="scene" id="scene">
-    <div class="heading"><h1 id="title" aria-live="polite" aria-atomic="true"></h1><div id="proof"></div></div>
+    <div class="heading">
+      <div class="location">
+        <span id="chapter"></span><span id="steps" aria-hidden="true"></span><span id="position"></span>
+      </div>
+      <h1 id="title" aria-live="polite" aria-atomic="true"></h1>
+      <div id="proof"></div>
+    </div>
     <figure id="visual">
+      <div class="trace-bar">
+        <div id="trace-info" role="status"></div>
+        <button id="replay" type="button" aria-label="Replay scene" aria-keyshortcuts="P" title="Replay scene (P)">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5v6h6M4 11a8.3 8.3 0 1 1 2 7"/></svg>Replay <kbd>P</kbd><span id="playhead" aria-hidden="true"></span>
+        </button>
+      </div>
       <svg id="diagram" viewBox="0 0 520 360" role="img" aria-labelledby="diagram-title" aria-describedby="diagram-summary">
         <title id="diagram-title"></title><desc id="diagram-summary"></desc>
-        <g id="graph" aria-hidden="true"></g>
+        <g id="camera">
+          <g id="graph" aria-hidden="true"></g>
+          <g id="spot" aria-hidden="true">
+            <path id="shade" fill-rule="evenodd" d="M-2000 -2000h4100v4100h-4100Z M0 0h100v100H0Z"/>
+            <rect id="target" width="100" height="100"/>
+          </g>
+        </g>
       </svg>
+      <div id="points" role="group" aria-label="Diagram focus">
+        <button id="focus" type="button" aria-label="Cycle diagram focus" aria-keyshortcuts="F" title="Cycle focus (F) · Escape for overview">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="3"/></svg>Focus <kbd>F</kbd>
+        </button>
+        <button id="point-0" type="button"></button><span aria-hidden="true">→</span>
+        <button id="point-1" type="button"></button><span aria-hidden="true">→</span>
+        <button id="point-2" type="button"></button>
+      </div>
     </figure>
-    <div class="notes">
+    <div class="notes" id="notes">
       <section id="story" aria-label="Story" hidden>
-        <strong id="origin"></strong>
+        <div class="byline"><strong id="origin"></strong><button type="button" id="solo" aria-keyshortcuts="1" title="Story alone (1)">Solo <kbd>1</kbd></button></div>
         <p id="spoken"></p>
       </section>
       <div class="reference">
         <section id="qa" aria-label="Interview Q&amp;A">
+          <div class="eyebrow">Interview question</div>
           <h2 id="question"></h2>
           <div id="check"></div>
         </section>
@@ -55,13 +94,24 @@
     </div>
   </div>
   <nav aria-label="Slides" class="slide-nav">
-    <button id="reset" type="button" title="First step of this slide">Reset</button>
-    <button id="replay" type="button" aria-label="Replay scene" title="Replay scene">↻</button>
-    <ol id="rail"></ol>
-    <output id="count" aria-live="polite"></output>
+    <div class="transport">
+      <button id="reset" type="button" aria-keyshortcuts="R" aria-label="Reset chapter" title="Reset chapter (R)">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5v14m14-13L9 12l10 6z"/></svg><span>Reset</span>
+      </button>
+      <output id="count" class="sr" aria-live="polite"></output>
+      <div class="total"><strong id="number"></strong> / 32</div>
+    </div>
+    <div class="timeline">
+      <ol id="rail"></ol>
+      <div id="scrub" role="slider" tabindex="0" aria-label="Scrub steps" aria-keyshortcuts="T" aria-valuemin="1" aria-valuemax="32">
+        <div id="track" aria-hidden="true"></div>
+        <span id="thumb" aria-hidden="true"></span>
+        <span id="preview" aria-hidden="true" hidden></span>
+      </div>
+    </div>
     <div class="step">
-      <button id="prev" aria-label="Previous step" title="Previous step (←)">← Back</button>
-      <button id="next" aria-label="Next step" title="Next step (→)">Next →</button>
+      <button id="prev" aria-label="Previous step" title="Previous step (←)"><span>←</span> Back</button>
+      <button id="next" aria-label="Next step" title="Next step (→)">Next <span>→</span></button>
     </div>
   </nav>
 </section>
@@ -75,6 +125,9 @@
     <dt>E</dt><dd>Evidence, assumptions and PDF pages</dd>
     <dt>← →</dt><dd>Step back or ahead, also Page Up / Down or swipe</dd>
     <dt>Home / End</dt><dd>First / last step</dd>
+    <dt>T</dt><dd>Focus the timeline. Drag or use arrows to seek, Page Up / Down to skip four steps. Escape returns to the stage.</dd>
+    <dt>F</dt><dd>Cycle through three diagram details. Tap a label to focus it. Tap again or press Escape to zoom out.</dd>
+    <dt>1</dt><dd>Story alone</dd>
     <dt>R / P</dt><dd>Reset chapter / replay diagram</dd>
     <dt>0</dt><dd>Restore Diagram and Q&amp;A</dd>
     <dt>? / Esc</dt><dd>Close help</dd>
@@ -85,7 +138,7 @@
   <p id="diagram-text-body"></p>
 </details>
 <section id="comments" aria-labelledby="comments-title">
-  <div><h2 id="comments-title">Feedback</h2><p class="help">Local preview only. Omit client names, case details and contact information.</p></div>
+  <div><button id="return" type="button">↑ Return to stage</button><h2 id="comments-title">Feedback</h2><p class="help">Local preview only. Omit client names, case details and contact information.</p></div>
   <form id="feedback">
     <label for="anchor">Comment on</label>
     <select id="anchor" name="anchor"></select>

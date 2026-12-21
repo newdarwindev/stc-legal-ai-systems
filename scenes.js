@@ -1,11 +1,48 @@
 "use strict";
 
+// Three inspection windows per beat. Each names a region in the SVG and
+// the corresponding field from the public evidence, in explanation order.
+const windowsByStep=[
+  [["Upload","reported",2,33,516,107],["Queue","design",178,42,134,311],["Save","output",170,256,344,97]],
+  [["Batch","unit",5,4,507,209],["Late page","pending",5,211,507,72],["Barrier","latency",6,213,508,136]],
+  [["Scan","object",5,17,510,104],["Span","span",199,25,317,238],["Reopen","gap",5,161,507,194]],
+  [["Users","end 2023",5,3,510,113],["Edit","reported",5,121,510,94],["Roll up","rollup",5,209,510,131]],
+  [["Submit","upload",6,4,508,107],["OCR","load",193,111,325,61],["Wait","wait",5,172,510,182]],
+  [["PUT","key",5,3,510,151],["Commit","row",5,160,510,93],["Reply","reply",5,252,510,106]],
+  [["Intent","outbox",4,6,512,84],["Rescan","task",4,92,512,139],["Worker","body",4,213,512,138]],
+  [["429","limit",6,38,508,90],["Route","complex",6,132,508,115],["Meter","meter",6,251,508,101]],
+  [["Status","GET p95",4,42,512,100],["Queue","job age",4,139,512,94],["Limit","provider",4,236,512,117]],
+  [["Target","ingress",2,53,516,163],["Loss","failure",266,55,251,169],["Outage","vertical",6,227,508,128]],
+  [["Upload","upload",4,5,512,120],["Retry","status",4,151,512,136],["DB loss","loss",6,187,508,168]],
+  [["Arrivals","backlog",5,3,510,50],["Drain","drain",7,61,506,92],["Cap","capped",6,169,508,182]],
+  [["Delivery","delivery",5,3,512,109],["Commit","database",5,114,512,89],["Loss","retry",5,210,510,145]],
+  [["Child","default",4,48,512,83],["Reject","enabled",4,132,512,80],["Worker","assume",4,214,512,82]],
+  [["Reuse","hit",4,47,512,84],["Retry","miss",4,132,512,80],["Race","race",4,214,512,82]],
+  [["Retries","limit",4,7,512,168],["Persist","terminal",111,172,355,123],["Gap","status",6,293,508,63]],
+  [["Scope","scope",4,3,512,92],["Cutoff","eligible",14,95,490,59],["Receipt","gold",14,155,490,57]],
+  [["Widen","dense",4,5,219,270],["Rescore","pairs",212,5,303,207],["Keep","cutoff",299,6,214,127]],
+  [["Order","fixed",6,6,508,80],["640","rank",6,90,508,101],["1,240","unit",6,199,508,99]],
+  [["Cite","support",306,18,203,96],["Verify","answer",4,83,512,82],["Timing","target",4,174,512,180]],
+  [["Edit","source",5,11,218,114],["Cache","cache",5,166,510,102],["Reject","miss",6,284,508,70]],
+  [["Read","lookup",4,7,512,100],["Replace","replace",4,111,301,75],["Rebuild","audit",4,179,512,177]],
+  [["Evict","evict",5,4,232,286],["Stage","publish",287,9,221,106],["Grant","verify",4,255,512,101]],
+  [["Reopen","draft",4,4,512,108],["Check","stale",4,125,512,106],["Block","current",4,241,512,116]],
+  [["Split","split",4,2,512,61],["Freeze","freeze",3,64,514,76],["Pair","review",4,147,512,208]],
+  [["Top 1","recall",3,71,514,66],["Top 3","conflict",3,142,514,66],["Hybrid","support",3,212,514,66]],
+  [["Clock","parallel",5,3,510,70],["Timeout","sample",3,73,514,171],["p95","p95",5,239,510,116]],
+  [["Control","shadow",3,62,514,64],["Veto","veto",3,136,514,72],["Stop","rollback",5,232,510,121]],
+  [["Scope","scope",5,5,510,79],["Score","work",5,60,510,181],["Rank","rank",6,247,508,107]],
+  [["Probe A","one",4,55,304,194],["Miss","metric",308,55,208,194],["Both","both",5,246,510,108]],
+  [["Edit","publish",3,5,514,153],["Check","check",4,81,510,182],["Lag","lag",5,212,510,142]],
+  [["Exact","gate",4,47,512,84],["ANN","compare",4,132,512,80],["Isolate","cost",4,214,512,82]]
+];
+
 // All coordinates are in the diagram's 520 × 360 viewBox. Draw the final
 // state first. Finite effects never own state, even during rapid navigation.
 function illustrate(slide,step,animated) {
   const root=$("graph");
-  const ink="#132332", blue="#124fa0", red="#ae3219", green="#006851",
-    muted="#435967", line="#889aa4", paper="#fff";
+  const ink="#162342", blue="#264fdb", red="#b93825", green="#007462",
+    muted="#4b5d78", line="#97a7c3", paper="#fff";
   const labels=[];
   function mark(tag,attrs,parent=root) {
     const el=document.createElementNS(NS,tag);
@@ -76,26 +113,32 @@ function illustrate(slide,step,animated) {
   function box(x,y,title,sub="",w=148,color=ink) {
     const g=group(x,y);
     const h=sub?64:42;
-    rect(-w/2,-h/2,w,h,paper,1,color,g);
+    const fill=color===red?"#fff1ed":color===green?"#e4faf3":color===blue?"#eaf0ff":paper;
+    rect(-w/2,-h/2,w,h,fill,7,color===ink?"#7686a3":color,g);
     text(0,sub?-4:7,title,color,20,g,"middle",650);
     if(sub)text(0,21,sub,muted,19,g);
     return g;
   }
   function store(x,y,title,state,w=155){
     const g=group(x,y),r=w/2;
-    path("M-"+r+" -28v56a"+r+" 9 0 0 0 "+w+" 0v-56",ink,1.5,g);
-    mark("ellipse",{cx:0,cy:-28,rx:r,ry:9,stroke:ink,fill:paper,"stroke-width":1.5},g);
+    path("M-"+r+" -28v56a"+r+" 9 0 0 0 "+w+" 0v-56","#63789d",1.5,g).setAttribute("fill","#eef3ff");
+    mark("ellipse",{cx:0,cy:-28,rx:r,ry:9,stroke:"#63789d",fill:"#dae6ff","stroke-width":1.5},g);
     text(0,3,title,ink,20,g,"middle",650);
     text(0,26,state,muted,19,g);
   }
   function boundary(x,y,w,h,label,color=muted){
-    const b=rect(x,y,w,h,"none",0,color);
+    const b=rect(x,y,w,h,"none",10,color===muted?line:color);
     b.setAttribute("stroke-dasharray","6 5");
     text(x+10,y-8,label,color,19,root,"start");
   }
+  function wireLabel(action,x,y,label,color,delay){
+    const caption=text(x,y,label,color,19);
+    caption.setAttribute("class","wire-label");
+    shift(caption,action+"-caption",0,4,delay,230);
+  }
   function wire(action,points,label,x,y,delay=0,color=blue){
     send(action,points,color,delay);
-    text(x,y,label,color,19).setAttribute("class","wire-label");
+    wireLabel(action,x,y,label,color,delay);
   }
   function result(label,color=green,y=334){
     path("M12 "+(y-32)+"H508",line,1);
@@ -119,7 +162,7 @@ function illustrate(slide,step,animated) {
       }else{
         const x=lanes[from],end=lanes[to];
         send(action,[[x,y],[end,y]],tint,delay,380);
-        text((x+end)/2,y-9,label,tint,19).setAttribute("class","wire-label");
+        wireLabel(action,(x+end)/2,y-9,label,tint,delay);
       }
     });
     shift(result(outcome,color,events.length===5?325:334),"ledger",0,-14,events.length*420,330);
@@ -139,25 +182,44 @@ function illustrate(slide,step,animated) {
 
   function intake(j){
     if(j===0){
-      boundary(165,34,348,316,"AWS · placement unknown");
-      box(62,89,"Browser","reviewer",112);
-      box(248,89,"EC2 API","Compose",120);
-      store(439,91,"S3","scans",128);
-      wire("submit",[[118,80],[188,80]],"POST",152,66);
-      wire("store-original",[[308,80],[375,80]],"PUT",342,66,300);
-      wire("job-response",[[188,108],[118,108]],"ID",149,136,550);
-      box(248,195,"Redis","page queue",120);
-      wire("enqueue",[[248,121],[248,163]],"job ID",289,149,670);
-      box(248,301,"Celery","PaddleOCR",120);
-      wire("scan-page",[[221,227],[221,269]],"task",194,255,980);
-      wire("ocr",[[439,128],[439,242],[283,242],[283,269]],"PDF bytes",379,228,1210);
-      store(439,300,"PostgreSQL","page facts",137);
-      wire("save",[[308,301],[370,301]],"SQL",339,285,1580);
-      wire("poll",[[36,121],[36,152],[202,152],[202,121]],"GET job",84,143,1830);
-      text(82,208,"Reported",ink);
-      text(82,235,"stack",ink);
-      text(82,278,"Proposed",blue);
-      text(82,305,"→ flow",blue);
+      // A stable map of the boundary while the request and page job travel.
+      boundary(160,32,355,323,"AWS · placement unknown");
+      const glyphs={
+        browser:"M-12 -10h24v20h-24z M-12 -4h24 M-8 -7h1m4 0h1",
+        host:"M-9 -9h18v18h-18z M-4 -4h8v8h-8z M-5 -13v4m10 -4v4M-5 9v4m10 -4v4M-13 -5h4m-4 10h4M9 -5h4m-4 10h4",
+        files:"M-11 -7a11 4 0 1 1 22 0a11 4 0 1 1 -22 0l3 16q8 5 16 0l3 -16",
+        queue:"M-12 -5l12 -6 12 6-12 6zM-12 0l12 6 12 -6M-12 5l12 6 12 -6",
+        task:"M-7 -10h-4v6m0 8v6h4m14 0h4v-6m0 -8v-6H7M-6 0H6M-4 -5h8m-8 10h8",
+        db:"M-11 -7a11 4 0 1 1 22 0a11 4 0 1 1 -22 0V7a11 4 0 0 0 22 0V-7M-11 0a11 4 0 0 0 22 0"
+      };
+      function service(x,y,w,icon,name,detail,tint=blue){
+        const g=group(x,y),h=detail?88:64;
+        rect(-w/2,-h/2,w,h,tint===green?"#e4faf3":tint===ink?paper:"#edf2ff",9,
+          tint===green?"#49a899":tint===ink?"#8292ad":"#7595fa",g);
+        path(glyphs[icon],tint,1.9,group(0,-h/2+20,g));
+        text(0,-h/2+52,name,ink,19,g,"middle",650);
+        if(detail)text(0,31,detail,muted,17,g);
+      }
+      service(60,93,113,"browser","Browser","reviewer",ink);
+      service(242,93,121,"host","EC2 API","Compose");
+      service(439,93,131,"files","S3","scans",green);
+      service(242,201,121,"queue","Redis");
+      service(242,302,121,"task","Celery","PaddleOCR");
+      service(439,302,131,"db","PostgreSQL","page facts",green);
+      wire("submit",[[117,76],[181,76]],"POST",149,63);
+      wire("store-original",[[303,76],[373,76]],"PUT",338,63,300);
+      wire("job-response",[[181,111],[117,111]],"ID",141,134,550);
+      wire("enqueue",[[242,137],[242,169]],"job ID",284,159,670);
+      wire("scan-page",[[242,233],[242,258]],"task",210,251,980);
+      wire("ocr",[[439,137],[439,205],[328,205],[328,279],[303,279]],"PDF bytes",386,190,1210);
+      wire("save",[[303,322],[373,322]],"SQL",338,311,1580,green);
+      wire("poll",[[35,137],[35,182],[123,182],[123,94],[181,94]],"GET job",80,207,1830);
+      rect(6,256,20,15,"#edf2ff",3,blue);
+      text(36,270,"Reported",ink,18,root,"start");
+      text(36,291,"stack",ink,18,root,"start");
+      path("M5 317h20m-6 -5l6 5-6 5",blue);
+      text(36,322,"Proposed",blue,18,root,"start");
+      text(36,343,"flow",blue,18,root,"start");
       return "Browser posts to EC2. API stores bytes in S3 and queues an ID. Celery reads the scan, runs OCR and saves facts in PostgreSQL. Review uses the API.";
     }
     if(j===1){
@@ -232,7 +294,7 @@ function illustrate(slide,step,animated) {
       box(92,187,"Redis","Celery broker",154);
       trace(path("M92 88V112",red,2),"publish-attempt",330,150);
       trace(path("M82 113l20 20m0 -20l-20 20",red,3),"publish-failed",480,260);
-      text(217,104,"publish failed",red);
+      text(217,112,"publish failed",red);
       wire("enqueue",[[345,70],[288,70],[288,132],[145,132],[145,155]],"rescan",222,153,820);
       box(426,187,"Celery","page worker",162);
       wire("dispatch",[[169,187],[345,187]],"J-07 / p42",257,185,1270);
@@ -328,7 +390,7 @@ function illustrate(slide,step,animated) {
         trace(path("M"+(x-10)+" 152l20 20m0 -20l-20 20",red,2.5),"attempt-failed",i*390,300);
       }
       text(260,31,"41 saved · page 42 · attempts ≤ 3");
-      wire("mark-gap",[[435,179],[435,199],[328,199],[328,222]],"persist",379,191,890,red);
+      wire("mark-gap",[[435,179],[435,207],[328,207],[328,222]],"persist",379,198,890,red);
       shift(box(260,254,"Manual review","p42 failed → ACK",245,red),"quarantine",0,-12,1170);
       shift(result("J-07 partial · withhold p42 claims",red),"withhold-page",0,-16,1580);
       return "Persist a terminal gap before acknowledging the third failure. Keep other results.";
