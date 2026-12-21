@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="author" content="Stefan Novak">
-  <title>Building a cloud application for 10,000-page cases · STC Legal AI</title>
+  <title>Operating and evaluating STC Legal AI · STC Legal AI</title>
   <link rel="stylesheet" href="retrospective.css">
   <script defer src="retrospective.js"></script>
 </head>
@@ -12,22 +12,18 @@
 <main>
   <article>
     <header>
-      <h1>Building a cloud application for 10,000-page cases</h1>
-      <p class="deck">How I separated the web request from hours of work, made unfinished jobs visible, and kept generated documents tied to reviewed facts.</p>
+      <h1>Operating and evaluating STC Legal AI</h1>
+      <p class="deck">What it took to run long jobs reliably, and how I’d use ChatOps and evaluation to make those operations safer today.</p>
       <p class="byline">Stefan Novak · STC Legal AI · 2022–23</p>
     </header>
 
-    <p>A case did not arrive as a neat set of records. It arrived as PDFs and photographs, sometimes more than 10,000 pages. A lawyer wanted to know whether the new files had been received, what work was still pending, and whether a draft could be used. The software had to answer those questions even while it was still reading the case.</p>
+    <p>A case could contain more than 10,000 pages. Reading it took time; confirming that the files had arrived should not. As the sole engineer on STC Legal AI, I had to make those two clocks coexist. Lawyers needed to use the work that was ready without guessing what was still pending or whether a returned draft could be trusted.</p>
 
-    <p>As the sole engineer, I had to build for two very different clocks. Several hours for a hundred-page batch was acceptable to the lawyers; that was their tolerance, not an observed service target. Opening an existing chronology or confirming a submission was a different kind of request. If both kinds of work depended on the same process completing, a slow page could make the whole application feel unavailable.</p>
+    <p>The project ran in production, and by the end of 2023, 6–15 lawyers used it daily. A small user count hid a large workload: one submission could create hundreds of page jobs and several different outputs. That is the operating problem I’d start with today. How do I know where the work is, what can I safely do when it stops, and how do I tell whether a change made the whole system better?</p>
 
-    <p>The case material makes the failure costly, but the architecture problem is familiar: how do you accept a long job, let the user leave, and still know exactly what happened when they come back?</p>
+    <h2>Keep the work visible after the request ends</h2>
 
-    <h2>Decide what must survive the machine</h2>
-
-    <p>I ran the application on AWS EC2 with Docker Compose. Original files lived in S3. Redis and Celery carried background work, and PostgreSQL held structured facts. For a small team, Compose gave me a way to run different processes without maintaining a cluster. What mattered more was drawing the boundary between those processes and the state they depended on.</p>
-
-    <p>The roles are easier to see than their exact historical wiring. S3 holds the bytes; PostgreSQL holds records the application can query and correct; the broker tells a worker that something needs doing. The broker is not the place I would look to prove that a page made it into the final result. Nor should replacing an application container mean the user has to find and upload the original again.</p>
+    <p>The application ran on AWS EC2 with Docker Compose. S3 held the originals, Redis and Celery carried background work, and PostgreSQL stored the structured results. Several hours for a hundred-page batch was acceptable to the lawyers; it wasn’t a latency measurement or a reason to keep a web request open. Processing pages independently let work continue behind the interface without making the last page the condition for using everything else.</p>
 
     <figure class="example" data-example="cloud" aria-labelledby="cloud-title">
       <svg viewBox="0 0 316 156" role="img" aria-label="Reported components: EC2 and Compose run the API and Celery workers, S3 holds original bytes, Redis carries queued work, and PostgreSQL holds records. The arrows show an illustrative division of responsibilities.">
@@ -70,73 +66,7 @@
       </figcaption>
     </figure>
 
-    <p>In a reconstruction, I’d give each submission an identity and persist the job before returning it to the caller. A retry with the same identity would recover the existing job rather than create another. An upload that made it to S3 but never got a database record would be a distinct case to reconcile. Neither the API response nor the appearance of a message on a queue would be my proof that processing had finished.</p>
-
-    <h2>Give long work its own failure boundary</h2>
-
-    <p>I processed documents page by page. That decision let workers handle smaller units and gave the system a way to make progress without waiting for every part of the case. But a worker’s completion order is not document order. If page 43 finishes before page 42, the application needs to preserve both facts: one result is ready and the other page is still missing.</p>
-
-    <figure class="example" data-example="pages" aria-labelledby="pages-title">
-      <svg viewBox="0 0 316 156" role="img" aria-label="Three pages share one document. Individual page jobs can finish out of order.">
-        <g data-at="1">
-          <text x="10" y="18">One request</text>
-          <path class="warning" pathLength="1" d="M184 9V114"/>
-          <text class="amber" x="195" y="18">Too long</text>
-          <path class="rule" d="M10 119v7h174v-7"/>
-          <text class="small" x="42" y="144">Input space</text>
-        </g>
-        <g data-at="2 3 s">
-          <text x="10" y="18">One document</text><text class="blue end small" x="306" y="18">Tab can close</text>
-          <path class="command" d="M12 26H304"/>
-          <path class="tip" d="M55 26v10m103 -10v10m103 -10v10"/>
-        </g>
-        <g class="sheet-A" transform="translate(14 40)">
-          <path class="paper" d="M0 0H69L82 13V70H0Z"/>
-          <path class="rule" d="M69 0V13H82M11 36H69M11 44H57M11 52H65"/>
-          <text class="script" x="11" y="24">Page A</text>
-          <g data-at="2"><text class="center blue" x="41" y="98">Queued</text></g>
-          <g data-at="3 s">
-            <path class="trace" pathLength="1" d="M5 76H77"/>
-            <text class="center green" x="41" y="98">Saved</text>
-          </g>
-        </g>
-        <g class="sheet-B" transform="translate(117 40)">
-          <path class="paper" d="M0 0H69L82 13V70H0Z"/>
-          <path class="rule" d="M69 0V13H82M11 36H69M11 44H57M11 52H65"/>
-          <text class="script" x="11" y="24">Page B</text>
-          <g data-at="2"><text class="center blue" x="41" y="98">Queued</text></g>
-          <g data-at="3 s">
-            <path class="warning" pathLength="1" d="M5 76H77"/>
-            <text class="center amber" x="41" y="98">Pending</text>
-          </g>
-        </g>
-        <g class="sheet-C" transform="translate(220 40)">
-          <path class="paper" d="M0 0H69L82 13V70H0Z"/>
-          <path class="rule" d="M69 0V13H82M11 36H69M11 44H57M11 52H65"/>
-          <text class="script" x="11" y="24">Page C</text>
-          <g data-at="2"><text class="center blue" x="41" y="98">Queued</text></g>
-          <g data-at="3 s">
-            <path class="trace" pathLength="1" d="M5 76H77"/>
-            <text class="center green" x="41" y="98">Saved</text>
-          </g>
-        </g>
-        <g data-at="1"><path class="warning" pathLength="1" d="M188 115H296l-7 -5m7 5l-7 5"/></g>
-      </svg>
-      <figcaption>
-        <span class="credit">Fig. 02 · Owner-reported page processing · Illustrative jobs</span>
-        <strong id="pages-title">A smaller request</strong>
-        <span class="summary">A whole file can exceed the space for input. A worker can take one page at a time while the lawyer leaves. Page B still needs work even if C finishes.</span>
-        <ol hidden>
-          <li>Send the whole file in one request and the input runs past the available space.</li>
-          <li>Queue one job per page. The lawyer can leave while workers read the pages.</li>
-          <li>C finishes ahead of B. Keeping the document order makes the gap visible.</li>
-        </ol>
-      </figcaption>
-    </figure>
-
-    <p>The exact historical recovery protocol is uncertain. Here is how I would design it now. Give each page operation a stable identity tied to the input revision. Commit the result and its completion state together in PostgreSQL. If a worker disappears before that transaction, the unfinished work can be queued again. If it disappears after the transaction but before acknowledging the message, the next worker can see the completed record. A unique result key prevents a second committed result, not necessarily a second attempt or a second bill.</p>
-
-    <p>Duplicate scans are a different problem from duplicate delivery. A repeated job may be safe to skip. Two scans that look alike can have different markings and should not quietly become one source. OpenCV and PaddleOCR helped turn pages into something the application could process, but the original still mattered whenever a transcription lost context.</p>
+    <p>The exact recovery protocol isn’t documented. In a reconstruction, I’d persist a job identity before replying, then record page results and completion together. If a worker stops before committing, that page is still pending. If it stops after committing but before acknowledging delivery, the retry finds the existing result. The important readout is not “the queue is empty.” It is which parts of this submission finished, which still need work, and which version the user is looking at.</p>
 
     <figure class="example" data-example="retry" aria-labelledby="retry-title">
       <svg viewBox="0 0 316 156" role="img" aria-label="A loop returns to one saved row. Separate scans have distinct source labels and one carries a mark.">
@@ -179,7 +109,7 @@
         </g>
       </svg>
       <figcaption>
-        <span class="credit">Fig. 03 · Reconstructed retry · Illustrative scans</span>
+        <span class="credit">Fig. 02 · Reconstructed retry · Illustrative scans</span>
         <strong id="retry-title">Two kinds of duplicate</strong>
         <span class="summary">Resume an unfinished page. If B’s result is already committed, skip the write. A second scan with a mark has its own source and needs review.</span>
         <ol hidden>
@@ -191,13 +121,7 @@
       </figcaption>
     </figure>
 
-    <h2>Scale the bottleneck you actually have</h2>
-
-    <p>The production system was in daily use by 6–15 lawyers by the end of 2023. The user count was small; the workload was not. A single new case could create many jobs, and one page might contribute to several outputs. That’s why I’d start a scaling discussion with pages per case, the age of the oldest job, and completed work per minute, rather than concurrent logins alone.</p>
-
-    <p>The first question is whether the application is slow to accept work or the workers are slow to finish it. If uploads and lookups are responsive but pending work is growing, an extra web server won’t drain the queue. I’d separate the time a job waits for a worker from the time it spends processing, then compare both with database waits and provider throttling. A CPU-bound recognition stage, a database bottleneck, and a provider returning 429 call for three different responses.</p>
-
-    <p>I encountered rate and cost constraints. In 2023 I routed routine work to GPT-3.5 and more complex work to GPT-4, and tracked tokens by case. In a rebuild I’d add bounded retries and a per-case concurrency limit so a large upload could not crowd out the next user. A capped retry rate gives a throttled provider time to recover. Adding workers before checking the limit can do the opposite.</p>
+    <p>For capacity, I’d start with the age of the oldest eligible job and the rate of completed pages. If age rises while completions fall and the provider starts returning rate-limit errors, adding workers just puts more requests in line. I did encounter provider limits and costs. In 2023, I routed routine work to GPT-3.5 and harder work to GPT-4, and tracked tokens by case. That made spend visible without telling me, on its own, whether a cheaper draft took longer for someone to fix.</p>
 
     <figure class="example" data-example="quota" aria-labelledby="quota-title">
       <svg viewBox="0 0 316 156" role="img" aria-label="A rate limit delays a request. Routine and complex requests take different model paths, and both contribute to one case total.">
@@ -231,7 +155,7 @@
         </g>
       </svg>
       <figcaption>
-        <span class="credit">Fig. 04 · Owner-reported 2023 routing · Illustrative traffic</span>
+        <span class="credit">Fig. 03 · Owner-reported 2023 routing · Illustrative traffic</span>
         <strong id="quota-title">A limit and a running total</strong>
         <span class="summary">A 429 could prompt a wait before retry. In 2023, routine work went to GPT-3.5 and harder tasks to GPT-4. Both counted toward the case’s token use.</span>
         <ol hidden>
@@ -243,11 +167,50 @@
       </figcaption>
     </figure>
 
-    <p>The same reasoning applies to availability. I would first rehearse rebuilding the application and restoring its data, including checking which S3 objects the recovered database still references. I’d add independent API capacity or stronger database failover only once the workload or recovery requirements justified it. I can’t establish the original load-balancer, zone layout, or failover procedures. Those are design choices, not claims about what ran at STC.</p>
+    <h2>Put the operating conversation in one place</h2>
 
-    <h2>Keep outputs downstream of work people can review</h2>
+    <p>If I rebuilt it now, I’d put a thin ChatOps layer over the job system. I’m not claiming STC ran a chat integration. The first version would be read-only: one thread per incident, carrying an opaque run ID, the stage that stopped progressing, the oldest job age, and a link to the restricted console. No case names, documents, prompts, or drafts in chat. I’d alert on sustained lack of progress, not on every retry.</p>
 
-    <p>The cloud pipeline only bought us time if its outputs were useful. I stored facts separately from summaries and used semantic search to help lawyers find their way through a large case. I attached confidence to individual fields, and lawyers could correct and approve facts before the application generated a draft. The same reviewed work could feed JSON, a fact spreadsheet, a chronology, or a Word document rendered with Jinja2 and python-docx.</p>
+    <figure class="example" data-example="ops" aria-labelledby="ops-title">
+      <svg viewBox="0 0 316 156" role="img" aria-label="Proposed ChatOps: a run alert points to a restricted console; the job service enforces the action and publishes a receipt.">
+        <g class="center">
+          <rect class="paper" x="4" y="34" width="88" height="72" rx="5"/>
+          <text x="48" y="60">Thread</text>
+          <rect class="paper" x="114" y="34" width="88" height="72" rx="5"/>
+          <text x="158" y="60">Console</text>
+          <rect class="paper" x="224" y="34" width="88" height="72" rx="5"/>
+          <text x="268" y="60">Job state</text>
+          <g data-at="1 s"><rect class="wash" x="11" y="70" width="74" height="28" rx="4"/><text class="small green" x="48" y="89">Alert</text></g>
+          <g data-at="2 s">
+            <path class="trace" pathLength="1" d="M93 84H112l-4 -4m4 4l-4 4"/>
+            <rect class="wash" x="121" y="70" width="74" height="28" rx="4"/><text class="small green" x="158" y="89">Authorize</text>
+          </g>
+          <g data-at="3 s">
+            <path class="trace" pathLength="1" d="M203 84H222l-4 -4m4 4l-4 4"/>
+            <rect class="wash" x="231" y="70" width="74" height="28" rx="4"/><text class="small green" x="268" y="89">Receipt</text>
+            <path class="trace" pathLength="1" d="M268 108V126H48V108l-4 4m4 -4l4 4"/>
+          </g>
+        </g>
+      </svg>
+      <figcaption>
+        <span class="credit">Fig. 04 · Proposed ChatOps workflow</span>
+        <strong id="ops-title">The thread reports. The job service decides.</strong>
+        <span class="summary">A run alert leads to the restricted console. The job service checks permission and current state. A receipt shows what actually happened.</span>
+        <ol hidden>
+          <li>Alert: post an opaque run ID and the stalled stage, not case contents.</li>
+          <li>Authorize: open the restricted console and select a bounded recovery action.</li>
+          <li>Receipt: the job service rechecks state, records the outcome and links it back to the incident.</li>
+        </ol>
+      </figcaption>
+    </figure>
+
+    <p>Imagine a queue slowing down after a worker rollout. The thread should show whether jobs are waiting, running but getting throttled, or finishing without leaving a usable result. Those states call for different responses. In the console, an authorized operator could redrive only jobs still pending on the same input revision. The job service would check that state again at execution time, reject a stale request, and record what it actually did. A bot reply that says “requested” is not proof that work resumed; a completion record is.</p>
+
+    <p>That split keeps chat useful without making it the system of record or a remote shell. I would release the read-only view first and rehearse a stopped worker and a failed deployment. Only then would I add any write action, starting with one bounded recovery path and a way to disable it without touching the queue. I’d keep the same run ID in the alert, the job record, and the release evidence so that the next operator can reconstruct the sequence without copying logs into chat.</p>
+
+    <h2>Evaluate the work the lawyer still has to do</h2>
+
+    <p>A healthy queue can produce a bad draft. STC already gave lawyers a place to correct and approve individual facts before generation. That was valuable, but it did not guarantee the writing would honor the approved input. I saw the system assign people the wrong roles and invent facts. That is why I would evaluate the whole workflow rather than give a nicer-sounding paragraph a higher score.</p>
 
     <figure class="example" data-example="review" aria-labelledby="review-title">
       <svg viewBox="0 0 316 156" role="img" aria-label="A spreadsheet compares B’s role with the source. The draft stays locked through correction and opens only after lawyer approval.">
@@ -285,7 +248,7 @@
       </figcaption>
     </figure>
 
-    <p>One example explains why I wouldn’t collapse that workflow into a long prompt. The software could transcribe a person’s name correctly and still assign the wrong role. Search might miss a table heading altogether, or it might find it and the input handed to the model might trim it away. Those are different failures. The first calls for changing what search returns; the second calls for changing what travels with the excerpt. Neither requires a better writing model to establish where the information disappeared.</p>
+    <p>The release comparison I’d run today would hold out entire cases, not pages from cases used in tuning. Give the current and candidate versions the same inputs. For each output, record whether the required evidence was found, whether it survived into the request, and whether the final claims follow from it. If retrieval found a source but the request discarded it, changing the writer is the wrong first experiment. If the writer contradicts evidence it did receive, that is a separate failure. I’d also count unnecessary abstentions so that refusing every difficult case cannot look like an improvement.</p>
 
     <figure class="example" data-example="context" aria-labelledby="context-title">
       <svg viewBox="0 0 316 156" role="img" aria-label="Search and model input are compared line by line. The input can hold only two of the three lines.">
@@ -329,53 +292,9 @@
       </figcaption>
     </figure>
 
-    <p>A draft can also contradict the facts it receives. In a rebuild, I’d link a generated section to the exact approved revision it used, then treat an edit as a change to a dependency. If a reviewer corrects a role, I want to know which outputs still reflect the old version before anyone exports them. That’s the same kind of state problem as a retried job: know which version you’re looking at, and don’t let an old result masquerade as the current one.</p>
+    <p>Then I’d compare the outcomes that matter at the end: unsupported claims, review minutes, time to a usable draft, and cost per completed case, including retries. A faster draft that takes longer to verify has only moved work to the lawyer. I wouldn’t accept a better average if the candidate added a serious unsupported claim in the cases that matter most. Those are proposed gates, not historical results.</p>
 
-    <figure class="example" data-example="revision" aria-labelledby="revision-title">
-      <svg viewBox="0 0 316 156" role="img" aria-label="A role feeds a chronology and a summary used by a draft. Changing the role flags both paths for review.">
-        <rect class="paper" x="5" y="6" width="306" height="32"/>
-        <text class="small" x="15" y="27">B’s role</text>
-        <g data-at="1 2"><text class="green" x="95" y="27">Recorded</text><text class="small" x="220" y="27">Approved</text></g>
-        <g data-at="3 4 s"><text class="amber" x="95" y="27">Mentioned</text><text class="small" x="220" y="27">Changed</text></g>
-        <path class="rule" d="M151 39V51H70V63M151 51H238V63M238 85v16"/>
-        <g data-at="1 2">
-          <path class="trace" pathLength="1" d="M151 39V51H70V63l-4 -5m4 5l4 -5M151 51H238V63l-4 -5m4 5l4 -5"/>
-          <text class="script" x="9" y="105">B recorded…</text>
-        </g>
-        <text x="9" y="79">Chronology</text>
-        <text x="187" y="79">Summary</text>
-        <g data-at="2 3 4 s">
-          <path class="trace" pathLength="1" d="M238 85v16l-4 -5m4 5l4 -5"/>
-          <text class="script" x="167" y="121">“B gave it.”</text>
-          <path class="warning" pathLength="1" d="M189 125q15 -3 34 -1"/>
-        </g>
-        <text class="small" data-at="1" x="185" y="121">Draft pending</text>
-        <text class="amber" data-at="2" x="165" y="148">Unsupported</text>
-        <text class="amber" data-at="3" x="9" y="105">Trace old role</text>
-        <g data-at="4 s">
-          <path class="warning" pathLength="1" d="M151 39V51H70V63l-4 -5m4 5l4 -5M151 51H238V63l-4 -5m4 5l4 -5M184 83H251M238 85v16l-4 -5m4 5l4 -5"/>
-          <text class="amber" x="9" y="103">Recheck</text>
-          <text class="amber" x="165" y="148">Recheck draft</text>
-        </g>
-      </svg>
-      <figcaption>
-        <span class="credit">Fig. 07 · Illustrative draft · Proposed revision checks</span>
-        <strong id="revision-title">A verb the field never supplied</strong>
-        <span class="summary">“Recorded” never supports “gave.” In a proposed rebuild, a later change to “mentioned” would flag the chronology, summary and draft for fresh review.</span>
-        <ol hidden>
-          <li>The approved field says B recorded the statement. The chronology and summary use that role.</li>
-          <li>The draft says “gave.” That verb has no support even though the field was approved.</li>
-          <li>Suppose a later correction changes B’s role to “mentioned.” The earlier approval no longer applies.</li>
-          <li>The chronology and draft are now out of date. Recheck both, including the summary the draft used.</li>
-        </ol>
-      </figcaption>
-    </figure>
-
-    <h2>Verify recovery, then measure the finished job</h2>
-
-    <p>Shipping changes would deserve the same discipline as running jobs. For a rebuild I’d package the API and worker as versioned images and record which processing version produced each output. A worker rollout could then drain or resume existing jobs instead of turning the deployment into a batch retry. Schema changes would remain readable by the previous application version long enough to roll back. Those are proposed controls, not a description of the historical release pipeline.</p>
-
-    <p>I’d judge the two halves of the service separately. Can users submit work and check status while processing is busy? Can a completed draft actually save a lawyer work? On the infrastructure side I’d terminate a worker before and after it saves a result, restore the database into an isolated environment, and check the cases that remain unfinished. On the output side I’d replay a small set of whole cases held out from tuning and measure unsupported claims, edits, review time and cost per completed case. I don’t have historical numbers for those tests.</p>
+    <p>I’d keep two versions of that evidence. A short regression suite would fail on duplicate output, a stale export, or an unsupported claim in a known example. A larger case replay would tell me whether the candidate reduced review time without hurting difficult cases. For instance, if a shorter context made a batch cheaper but consistently omitted a required source, the comparison should show the failed cases, not average them away. The release record should state which cases were compared and who approved the decision.</p>
 
     <figure class="example" data-example="audit" aria-labelledby="audit-title">
       <svg viewBox="0 0 316 156" role="img" aria-label="Hold out whole cases and compare two drafts on identical evidence. Trace the heading from the reviewer’s selection to search and model input.">
@@ -407,7 +326,7 @@
         </g>
       </svg>
       <figcaption>
-        <span class="credit">Fig. 08 · Proposed evaluation · Illustrative results</span>
+        <span class="credit">Fig. 07 · Proposed evaluation · Illustrative results</span>
         <strong id="audit-title">The first missing line</strong>
         <span class="summary">On the same held-out case, compare model cost, unsupported claims and review time. Here search finds the heading, but the model input omits it. Packing is the first failure.</span>
         <ol hidden>
@@ -418,7 +337,11 @@
       </figcaption>
     </figure>
 
-    <p>The hardest problem was not getting the first successful draft. It was leaving enough state behind that a person could tell what had arrived, what was uncertain, and what would still be true after a retry or a correction. That is what made the project a system rather than a sequence of model calls.</p>
+    <h2>Make the release earn its way into production</h2>
+
+    <p>I’d start the rollout in shadow mode, with the candidate producing no client-facing exports, and pair each result with the current version. A reviewer would see the evidence and the remaining disagreements, not just a pass percentage. If the candidate failed the gate, keep the deployed version and replay the failing inputs from the same source revision. If it passed, start small and watch both queue behavior and review effort. The same rules should apply to changing a model, a prompt, or a worker image.</p>
+
+    <p>That brings the project back to the question that mattered when a case first arrived. Can the operator tell what happened without reading a pile of logs? Can the lawyer tell what changed without reading the whole case again? Those are the two outcomes I’d use to judge whether the system improved.</p>
   </article>
   <footer aria-label="Source notes">
     <h2>Source notes</h2>
