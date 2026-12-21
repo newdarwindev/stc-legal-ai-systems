@@ -180,11 +180,11 @@ const assert=require("node:assert/strict");
     await page.selectOption("#anchor","transition:s05--s06");
     for(const id of ["anchor","note","consent","submit"]){
       await page.focus("#"+id);
-      await page.keyboard.type("sdqe?0rp");
+      await page.keyboard.type("sdqe?0rp1ft");
       assert.equal(await state(),"dq");
       assert.ok(await page.isHidden("#guide"));
     }
-    assert.equal(await page.inputValue("#note"),"sdqe?0rp");
+    assert.equal(await page.inputValue("#note"),"sdqe?0rp1ft");
     await page.selectOption("#anchor","transition:s05--s06");
     await page.fill("#note","A private draft & ?");
     await page.keyboard.press("ArrowLeft");
@@ -211,6 +211,12 @@ const assert=require("node:assert/strict");
     for(let i=0;i<32;i++){
       await at(i);
       assert.ok(await animations()>0,"expected animated marks at "+page.url());
+      assert.ok(await page.evaluate(()=>{
+        const end=anim=>anim.effect.getComputedTiming().endTime;
+        const events=document.querySelector("#graph").getAnimations({subtree:true});
+        const [progress]=document.querySelector("#playhead").getAnimations();
+        return progress && end(progress)===Math.max(...events.map(end));
+      }),"playback progress must finish with the trace");
       // Inspect final geometry independently of transient packet / rank positions.
       await page.evaluate(()=>document.getAnimations().forEach(a=>a.finish()));
       await checkLayout();
@@ -280,19 +286,179 @@ const assert=require("node:assert/strict");
     await page.keyboard.press("Enter");
     await at(0);
     assert.equal(await page.evaluate(()=>document.activeElement.id),"next");
-    // A reload forces cold hash parsing instead of a fragment-only navigation.
-    await page.setViewportSize({width:390,height:844});
+    // A scrub is a preview until release. Crossing chapters during a drag
+    // must not reset the draft, move the URL or invent a transition anchor.
+    await page.goto(base+"#s02-4");
+    await page.reload();
+    await at(7);
+    await page.focus("#deck");
+    await page.keyboard.press("f");
+    assert.equal(await page.getAttribute("#point-0","aria-pressed"),"true");
+    await page.click("#jump");
+    assert.equal(await page.evaluate(()=>document.activeElement.id),"anchor");
+    await page.fill("#note","Scrub cancellation");
+    await page.check("#consent");
+    await page.click("#submit");
+    const draft=await page.textContent("#feedback-preview");
+    await page.click("#return");
+    const track=await page.locator("#scrub").boundingBox();
+    const seekPoint=index=>[track.x+(index+.5)*track.width/32,track.y+track.height/2];
+    const historyLength=()=>page.evaluate(()=>history.length);
+    const before=await historyLength();
+    await page.mouse.move(...seekPoint(7));
+    await page.mouse.down();
+    await page.mouse.move(...seekPoint(30),{steps:12});
+    assert.equal(page.url(),base+urls[7].hash);
+    assert.equal(await page.getAttribute("#scrub","aria-valuenow"),"31");
+    assert.match(await page.innerText("#title"),/lags/);
+    assert.equal(await page.textContent("#feedback-preview"),draft);
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await at(7);
+    assert.equal(await historyLength(),before);
+    assert.equal(await page.getAttribute("#point-0","aria-pressed"),"true");
+    assert.equal(await page.textContent("#feedback-preview"),draft);
+    await page.mouse.move(...seekPoint(7));
+    await page.mouse.down();
+    await page.mouse.move(...seekPoint(17),{steps:8});
+    await page.mouse.up();
+    await at(17);
+    assert.equal(await page.locator("#anchor option").last().getAttribute("value"),"transition:s02--s05");
+    assert.equal(await page.isVisible("#feedback-preview"),false);
+    await page.goBack();await at(7);
+    await page.goForward();await at(17);
+    // Exercise touch pointer capture and native cancellation as well as taps.
+    const session=await page.context().newCDPSession(page);
+    const touch=(type,coords)=>session.send("Input.dispatchTouchEvent",{
+      type,touchPoints:coords?[{x:coords[0],y:coords[1]}]:[]
+    });
+    await touch("touchStart",seekPoint(17));
+    await touch("touchMove",seekPoint(24));
+    assert.equal(await page.getAttribute("#scrub","aria-valuenow"),"25");
+    await touch("touchCancel");
+    await at(17);
+    await touch("touchStart",seekPoint(17));
+    await touch("touchMove",seekPoint(24));
+    await touch("touchEnd");
+    await at(24);
+    const board=await page.locator("#diagram").boundingBox();
+    const swipeY=board.y+board.height/2;
+    await touch("touchStart",[board.x+board.width*.8,swipeY]);
+    await touch("touchMove",[board.x+board.width*.2,swipeY]);
+    await touch("touchEnd");
+    await at(25);
+    await session.detach();
+    await page.touchscreen.tap(...seekPoint(26));
+    await at(26);
+    await page.keyboard.press("t");
+    assert.equal(await page.evaluate(()=>document.activeElement.id),"scrub");
+    for(const [key,where] of [["ArrowRight",27],["PageUp",23],["PageDown",27],["End",31],["Home",0]]){
+      await page.keyboard.press(key);
+      await at(where);
+    }
+    await page.keyboard.press("Escape");
+    assert.equal(await page.evaluate(()=>document.activeElement.id),"deck");
+    await page.keyboard.press("1");
+    assert.equal(await state(),"s");
+    await page.keyboard.press("ArrowRight");
+    await at(1);
+    await page.tap("#toggle-d");
+    await page.tap("#solo");
+    assert.equal(await state(),"s");
+    await page.keyboard.press("0");
+    await page.tap("#point-1");
+    assert.equal(await page.getAttribute("#point-1","aria-pressed"),"true");
+    await page.tap("#point-1");
+    assert.equal(await page.locator("#points [aria-pressed=true]").count(),0);
+    await page.tap("#focus");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#points [aria-pressed=true]").count(),0);
+    await page.focus("#point-2");
+    await page.keyboard.press("d");
+    assert.equal(await page.evaluate(()=>document.activeElement.id),"deck");
+    await page.keyboard.press("0");
+    // Capture the start direction before any clock ticks. Explicit replay
+    // leaves the URL and layers alone, and focus interrupts it cleanly.
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    await page.waitForSelector("#replay:enabled");
+    await page.reload();
+    assert.equal(await animations(),0);
+    const direction=key=>page.evaluate(key=>{
+      document.dispatchEvent(new KeyboardEvent("keydown",{key,bubbles:true,cancelable:true}));
+      return parseFloat(document.querySelector("h1").getAnimations()[0].effect.getKeyframes()[0].translate);
+    },key);
+    assert.ok(await direction("ArrowRight")>0);
+    assert.ok(await direction("ArrowLeft")<0);
+    await at(1);
+    await page.keyboard.press("f");
+    assert.equal(await animations(),0);
+    await page.keyboard.press("p");
+    assert.ok(await animations()>0);
+    assert.equal(await page.locator("#points [aria-pressed=true]").count(),0);
+    await at(1);
+    await page.keyboard.press("f");
+    await page.keyboard.press("f");
+    await page.tap("#motion");
+    assert.equal(await page.evaluate(()=>document.getAnimations().length),0);
+    assert.equal(await page.getAttribute("#point-1","aria-pressed"),"true");
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await page.locator("#points [aria-pressed=true]").count(),0);
+    await page.emulateMedia({forcedColors:"active",reducedMotion:"reduce"});
+    await checkLayout();
+    await page.tap("#point-1");
+    assert.ok(await page.isVisible("#target"));
+    assert.equal(await page.evaluate(()=>document.getAnimations().length),0);
+    await page.emulateMedia({forcedColors:"none",reducedMotion:"reduce"});
+    // Cold-load every URL at each width. Check each focus window against
+    // rendered text and the live evidence table as well as all layer masks.
     const titles=new Set();
-    await page.keyboard.press("s");
-    for(const [i,{hash}] of urls.entries()){
-      await page.goto(base+hash);
-      await page.reload();
-      assert.equal(await state(),"dq");
-      await at(i);
-      await checkLayout();
-      await checkCombinations();
-      assert.equal(await animations(),0);
-      titles.add(await page.textContent("h1"));
+    for(const [width,height] of [[320,700],[390,844],[1366,768]]){
+      await page.setViewportSize({width,height});
+      for(const [i,{hash}] of urls.entries()){
+        await page.goto(base+hash);
+        await page.reload();
+        assert.equal(await state(),"dq");
+        await at(i);
+        await checkLayout();
+        await checkCombinations();
+        assert.equal(await animations(),0);
+        titles.add(await page.textContent("h1"));
+        const issues=await page.evaluate(()=>{
+          const press=key=>document.dispatchEvent(new KeyboardEvent("keydown",{key,bubbles:true,cancelable:true}));
+          const errors=[];
+          const get=id=>document.getElementById(id);
+          const original=location.hash;
+          press("e");
+          for(let k=0;k<3;k++){
+            press("f");
+            const focus=get("point-"+k);
+            const selected=[...get("fields").querySelectorAll(".selected")];
+            if(focus.getAttribute("aria-pressed")!=="true" || selected.length!==2 ||
+              get("trace-info").textContent!==selected.map(el=>el.textContent).join(" · "))errors.push("focus "+k);
+            const target=get("target").getBoundingClientRect();
+            const box=get("diagram").getBoundingClientRect();
+            if(target.left<box.left-1 || target.right>box.right+1 || target.top<box.top-1 ||
+              target.bottom>box.bottom+1 || !target.width)errors.push("frame "+k);
+            let hits=0;
+            for(const t of get("graph").querySelectorAll("text")){
+              const r=t.getBoundingClientRect();
+              if(r.right<=target.left+2 || r.left>=target.right-2 ||
+                r.bottom<=target.top+2 || r.top>=target.bottom-2)continue;
+              hits++;
+              if(r.left<target.left-2 || r.right>target.right+2 ||
+                r.top<target.top-2 || r.bottom>target.bottom+2)errors.push("cut "+t.textContent);
+            }
+            if(!hits || innerWidth<document.documentElement.scrollWidth ||
+              get("next").getBoundingClientRect().bottom>innerHeight+1)errors.push("geometry "+k);
+            if(location.hash!==original || document.getAnimations().length)errors.push("side effects");
+          }
+          press("f");
+          if(get("visual").classList.contains("inspecting"))errors.push("cycle");
+          press("0");
+          return errors;
+        });
+        assert.deepEqual(issues,[],width+" "+hash+" "+issues.join(", "));
+      }
     }
     assert.equal(titles.size,32);
     await page.goto(base+"#s02-4");
@@ -312,6 +478,6 @@ const assert=require("node:assert/strict");
     await check("#s03","Slide 3/8 · Step 1/4");
     assert.deepEqual(errors,[]);
     assert.deepEqual(external,[]);
-    console.log("PASS file:// · 32 reloads × 16 layer combinations at each width, keyboard + history both ways, motion, 320/390/1366 layouts, local feedback");
+    console.log("PASS file:// · 32 cold links × 16 layer combinations × 3 widths, 96 focus windows per width, scrub, keyboard, history, motion, forced colors, local feedback");
   } finally {await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});
