@@ -1,0 +1,42 @@
+/* Keep the shared whiteboard's controls and a fixed camera across all acts. */
+main { grid-template-rows:clamp(72px,10dvh,106px) minmax(0,1fr) clamp(118px,14dvh,155px); column-gap:18px }
+#detail { font-size:clamp(15px,1.12vw,18px); max-width:95ch }
+#status { font-weight:600 }
+.paper { grid-column:1/-1; position:relative; min-height:0 }
+#canvas { height:100% }
+#opening {
+  position:absolute; top:32%; left:12%; width:76%; pointer-events:none;
+  font-size:clamp(17px,1.45vw,23px); line-height:1.45; text-wrap:pretty;
+}
+#opening strong { font-size:1.42em; letter-spacing:-.025em }
+#opening p { max-width:70ch; margin-top:.8em; color:var(--muted) }
+#opening p:last-child { color:var(--blue); font-weight:590 }
+@media (max-width:1180px) {
+  #controls { gap:6px }
+  #annotation { font-size:18px }
+}
+@media (max-width:1000px) {
+  main { grid-template-rows:80px 40px minmax(0,1fr) 120px 56px }
+  #opening { top:100px; left:5%; width:90%; font-size:16px }
+  #opening strong { font-size:1.2em }
+  #canvas.pan + #opening, main:has(#fit[aria-pressed=true]) #opening { display:none }
+}
+@media (max-width:760px) {
+  body { min-height:700px }
+  main { grid-template-rows:100px 40px minmax(0,1fr) 158px 56px }
+  #controls { gap:3px }
+  #opening { top:80px; font-size:15px }
+  #opening p { margin-top:.5em }
+  #detail { font-size:14px }
+  .heading span { font-size:10.5px }
+  #topic { letter-spacing:.65px }
+}
+@media (max-width:373px) {
+  #topic { font-size:10px }
+  #detail { font-size:13.5px }
+  #controls { gap:2px }
+  #annotation { font-size:17px }
+}
+@media (max-width:1000px) and (max-height:790px) {
+  #opening p:first-of-type { display:none }
+}

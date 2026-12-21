@@ -44,3 +44,8 @@ node scripts/test_deck.cjs
 python3 -B scripts/test_feedback.py
 python3 -B scripts/collect_feedback.py --check
 ```
+
+### Cloud deployment view
+
+- [Cumulative deployment whiteboard](cloud.html): 18 reveals locating ingress, compute, stores, the provider boundary and rollout gates. The historical component set is marked separately from the reference topology.
+- [Infrastructure case study](cloud-retrospective.html): deployment, failure domains, capacity, budgets and release decisions.
