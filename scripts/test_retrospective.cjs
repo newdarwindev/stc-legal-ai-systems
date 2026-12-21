@@ -6,20 +6,21 @@ const {chromium} = require("playwright-core");
 
 const article = pathToFileURL(__dirname + "/../retrospective.html").href;
 const widths = [320, 390, 768, 1366];
+const talkLinks = new Set();
 
-// Keep the source of the published article intact outside the inline additions.
-const original = fs.readFileSync(new URL(article), "utf8")
-  .replace('<h1 id="workload">', '<h1>')
-  .replace(' · <a href="presentation.html">Open the presentation</a>', '')
-  .replace(/<h2 id="(?:cloud|chatops|evaluation|rollout)">/g, "<h2>")
-  .replace(/    <figure class="example"[^]*?    <\/figure>\n\n/g, "")
-  .replace('  <script defer src="retrospective.js"></script>\n', "");
-assert.equal(require("node:crypto").createHash("sha256").update(original).digest("hex"),
-  "2389cc85b1a0cab1268c10d9ade162b79f41ac96a3301fe653bf770431af4850", "approved article with interview rubric HTML");
+// Pin the revised prose separately from the figure markup.
+const prose = fs.readFileSync(new URL(article), "utf8")
+  .replace(/    <figure class="example"[^]*?    <\/figure>\n\n/g, "");
+assert.equal(require("node:crypto").createHash("sha256").update(prose).digest("hex"),
+  "a27bc42d440b85a4c70dc2f8f60d79f2e887c5dddfb0d68f9693eb333dd6bc85", "approved article with interview rubric HTML");
 
 // Look for evidence in the drawing itself at each step, independently of its caption.
 const sequences = {
   cloud: ["Original", "Work", "Record"],
+  receipt: ["No receipt", "Empty", "Job ID"],
+  dispatch: ["All slots busy", "admit B", "pause refill"],
+  pools: ["4 slots", "40,000 tokens/min", "Token ceiling"],
+  capacity: ["+20 pages/min", "200 pages", "−20/min"],
   retry: ["Resume B", "after commit", "Retry skips B", "Compare marks"],
   context: ["Missing", "Cut for space", "Displaced"],
   review: ["Gave", "Recorded", "Ready to draft", "B recorded the statement."],
@@ -110,6 +111,9 @@ async function checkMotion(page) {
           assert.deepEqual(view.problems, [], message + " " + view.problems);
           assert.ok(view.text.join(" ").includes(frames[index]), message + " " + view.text);
           assert.equal(await figure.getAttribute("data-step"), String(index + 1), message);
+          const href = await figure.locator("a.talk-frame").getAttribute("href");
+          assert.match(href,/^presentation\.html#[a-z]+(\/\d+)?$/);
+          talkLinks.add(href);
           assert.ok((await figure.getByRole("status").textContent()).startsWith("Step " + (index + 1)));
           assert.equal(await previous.isDisabled(), index === 0);
           assert.equal(await next.isDisabled(), index === frames.length - 1);
@@ -197,7 +201,17 @@ async function checkMotion(page) {
     await page.goto(article);
     assert.equal(await page.locator("main article h1").count(), 1);
     const chapters = await page.locator("article h2").count();
-    assert.ok(chapters >= 4 && chapters <= 6);
+    assert.equal(chapters,6);
+    assert.equal(Object.values(sequences).flat().length,36);
+    for(const [id,pattern] of Object.entries({
+      receipt:/checksums/, dispatch:/unit of recovery/, recovery:/commit.*ACK.*unique constraint/i,
+      capacity:/80 pages.min.*90 result writes.min.*60 RPM.*40,000 TPM.*40 pages.min/,
+      workload:/Ingestion under load/, sources:/Source notes/
+    }))assert.match(await page.locator("#"+id).innerText(),pattern);
+    for(const key of Object.keys(sequences)){
+      const link=page.locator('figure[data-example="'+key+'"] strong a');
+      assert.equal(await link.getAttribute("href"),"#"+key+"-title");
+    }
     const rubric = page.locator("#eval-rubric");
     assert.equal(await rubric.locator("dt").count(), 3);
     assert.match(await rubric.innerText(), /release veto/);
@@ -233,7 +247,8 @@ async function checkMotion(page) {
     await page.keyboard.press("Tab");
     assert.ok(await page.locator("a:focus-visible").count());
     await page.emulateMedia({media: "print"});
-    assert.ok(await page.locator("nav").isHidden());
+    assert.equal(await page.locator("nav").count(),2);
+    for(const nav of await page.locator("nav").all())assert.ok(await nav.isHidden());
     assert.ok(await paragraphs.last().isVisible() && await page.locator("footer p").first().isVisible());
     for (const format of ["A4", "Letter"]) {
       const pdf = await page.pdf({format});
@@ -250,9 +265,23 @@ async function checkMotion(page) {
       }
     }
     await checkMotion(page);
+    await page.emulateMedia({media:"screen", reducedMotion:"reduce"});
+    for(const href of talkLinks){
+      await page.goto(new URL(href,article).href);
+      const [scene,step="1"]=href.split("#")[1].split("/");
+      assert.equal(await page.locator('#scenes [aria-current="page"]').getAttribute("href"),"#"+scene);
+      assert.ok((await page.locator("#counter").innerText()).startsWith("Step "+step+"/"));
+    }
+    await page.goto(article+"#capacity-title");
+    const burst = page.locator('[data-example="capacity"]');
+    await burst.getByRole("button",{name:"Next"}).click();
+    await burst.getByRole("button",{name:"Next"}).click();
+    await burst.locator("svg").click();
+    await page.waitForURL(new URL("presentation.html#chatops",article).href);
+    assert.match(await page.locator("#detail").innerText(),/Clearing 200 takes 10 minutes/);
     assert.deepEqual(errors, []);
     console.log("PASS retrospective ·", words, "body words · keyboard entry and return, offline without JS,",
-      widths.join("/"), "px, local links, A4 and Letter, seven figures, playback, packing lever and reduced motion");
+      widths.join("/"), "px, local links, A4 and Letter, 11 figures, 36 frames, playback, packing lever and reduced motion");
   } finally {
     await browser.close();
   }
