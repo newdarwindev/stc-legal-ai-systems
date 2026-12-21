@@ -7,7 +7,7 @@ function createScreening({acts, hash, el, reduced, camera, renderStep}) {
       [171,10,252,53], [438,10,220,53], [688,10,157,53], [880,10,143,53], [1035,10,204,53]],
     [12, "We know the components. Here’s how I’d place them. Follow one request through the load balancer to a private API.",
       [9,144,281,66], [159,144,294,66]],
-    [13, "A big import can keep every worker busy. Give questions their own machines, then watch where both paths meet again.",
+    [13, "Keep RDS for durable state. Put vectors in private Milvus 2.2.0, so an import doesn’t set the read capacity of the index.",
       [764,143,163,135], [945,211,307,68]],
     [16, "Let’s lose the Redis hint for page eight. We can still find the job in Postgres and reopen the exact scan in S3.",
       [484,212,227,66], [484,144,227,66], [1100,122,139,74]],
@@ -24,11 +24,11 @@ function createScreening({acts, hash, el, reduced, camera, renderStep}) {
       [18,387,284,43], [402,219,151,46], [18,387,284,43]],
     [18, "In the 2022 example PaddleOCR feeds text-davinci-002. Sixty pages come in, forty go out. There’s half an hour before the buffer fills.",
       [18,458,286,23], [18,480,286,44]],
-    [14, "Page eight is ready. Page nine is still indexing. Keep readers on the old manual until we can switch the whole revision together.",
+    [14, "Milvus has page eight, but page nine isn’t searchable. Keep v1 live. Publish v2 and the new index generation together in RDS.",
       [330,338,288,27]],
     [14, "Split sentences with spaCy 3.4.4 and keep each heading. Without “Live” or “Demo,” both lines sound plausible.",
       [332,408,284,22], [332,386,284,23]],
-    [14, "Start with Postgres full-text search. For paraphrases, try MiniLM with pgvector 0.3.2. A second draft can’t rescue a passage that never made the prompt.",
+    [14, "Search only the relevant Milvus buckets and merge their top hits. Split large buckets for memory; add read replicas when traffic, not data, grows.",
       [330,439,288,42]],
     [15, "Open yesterday’s link. It still says “at launch.” Ask again today, and the new citation should open “first click.” Check permission both times.",
       [330,480,288,22], [330,502,288,23]],
@@ -57,6 +57,12 @@ function createScreening({acts, hash, el, reduced, camera, renderStep}) {
   // Each inset sits outside the drawing and the payload. data-beat marks
   // the fraction of this cue at which a callout takes the lead.
   const diagrams = {
+    13: ["Scale search without touching RDS", "final-retrospective.html#vector-scale", `
+      <div class="drill vector-drill">
+        <div data-beat="0"><b>Scope first</b><span>Pinned scope → top-k IDs and scores</span></div>
+        <div data-beat=".34"><b>Split oversized buckets</b><span>20M × 1,536 × 4 B ≈ 114 GiB raw</span></div>
+        <div data-beat=".68"><b>Add a query replica for QPS</b><span>Check recall@10, p95 and index lag</span></div>
+      </div>`],
     4: ["Where state lives", "archive-article.html#cloud-title", `
       <div class="stores">
         <div data-beat="0"><b>Redis</b>Ephemeral<br>hint <s>j17</s></div>

@@ -15,6 +15,7 @@ const insets = {
   4:["archive-article.html#cloud-title", /Redis.*Ephemeral.*Postgres.*Durable.*S3.*Versioned.*1M docs × 10 pages × 2 passages/s],
   5:["final-retrospective.html#failure", /API removed.*ALB.*key.*p95.*duplicate.*Writer failover.*reconcile.*First write.*first reclaimed job.*One AZ.*egress.*slots.*quota.*Throttles.*wait.*backlog age/s],
   10:["archive-article.html#pools-title",/OCR.*80.*Extraction model.*40.*DB.*90.*60 in.*40 at the bottleneck.*20 pages.*600-page.*30 min/s],
+  13:["final-retrospective.html#vector-scale",/Milvus buckets|Scope first.*top-k IDs.*114 GiB.*query replica.*index lag/s],
   15:["final-retrospective.html#budgets",/150.*450.*250.*2,500.*250.*400.*3,600.*4 s.*planned, not measured p95s.*per slice independently/s],
   16:["archive-article.html#quota-title",/Draft.*1,200.*Conflict check only.*600.*2,000.*skipped without headroom, time or a slot/s]
 };
@@ -155,7 +156,7 @@ function inspect({n,watching}) {
     assert.ok(vtt.startsWith("WEBVTT\n\n"));
     assert.equal(vtt.match(/ --> /g).length,20);
     for (const caption of captions) assert.ok(vtt.includes(caption));
-    for (const pin of ["text-davinci-002","spaCy 3.4.4","pgvector 0.3.2","ir-measures 0.3.1","pytest 7.2.0"]) {
+    for (const pin of ["text-davinci-002","spaCy 3.4.4","Milvus 2.2.0","ir-measures 0.3.1","pytest 7.2.0"]) {
       assert.ok(vtt.includes(pin), "missing spoken pin " + pin);
     }
 
@@ -195,12 +196,14 @@ function inspect({n,watching}) {
     for (const [width,height] of [[320,568],[1366,768]]) {
       await p.setViewportSize({width,height});
       await p.goto(board+"#evidence/3");
-      assert.match(await p.locator("#detail").innerText(),/PostgreSQL 14\.6.*pgvector 0\.3\.2.*Faiss 1\.7\.3/);
+      assert.match(await p.locator("#detail").innerText(),/PostgreSQL 14\.6.*Milvus 2\.2\.0.*Faiss 1\.7\.3/);
       await p.getByRole("link",{name:"2022–23 tool versions"}).click();
       assert.equal(new URL(p.url()).hash,"#tooling");
       const tooling=await p.locator("#tooling").innerText();
       assert.match(tooling,/exact installed versions.*not established/);
       assert.match(tooling,/384-D.*1,536-D/s);
+      assert.match(tooling,/RDS pgvector starts in May 2023/);
+      assert.match(await p.locator("#vector-scale").innerText(),/Scale storage, search and indexing separately/);
       assert.match(tooling,/March 2023 model and judge options/);
       assert.match(await p.locator("#evidence").innerText(),/exceeds the stock 1,024-dimension limit/);
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

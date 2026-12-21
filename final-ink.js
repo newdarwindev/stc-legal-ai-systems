@@ -31,6 +31,7 @@ function createFinalInk() {
     const path=line(d,color,2.5);
     path.dataset.route=name;
     path.dataset.delay=delay;
+    return path;
   }
   // A short underline identifies the current decision without covering a label.
   function mark(x,y,width) {
@@ -86,7 +87,13 @@ function createFinalInk() {
   box(488,148,218,58,teal,"#e7f8f2");
   label(597,172,"RDS PostgreSQL",18,teal,700);
   label(543,193,"Multi-AZ",15,slate);
-  node(488,216,218,"Managed Redis","Celery transport",teal,"#effaf7");
+  box(488,217,218,24,teal,"#effaf7",6);
+  left(498,234,"Redis · Celery hints",14,teal,690);
+  box(488,247,218,27,purple,"#f7f1ff",6);
+  left(498,265,"Milvus 2.2.0",14,purple,720);
+  left(593,265,"Private vectors",13,slate,600);
+  route("ann","M769 261H707m7 -5-7 5 7 5",purple,270);
+  route("index","M842 206V213H741V252H707m7 -4-7 4 7 4",purple,160).setAttribute("stroke-dasharray","3 3");
   node(769,148,153,"EC2 · Celery","A + B · async",teal,"#effaf7");
   node(769,216,153,"EC2 · Query","A + B · sync",blue,"#eaf0ff");
   mark(785,198,121);
@@ -117,7 +124,7 @@ function createFinalInk() {
   left(163,229,"Postgres owns progress",16,teal,710);
   left(163,250,"Redis hints can vanish",15,slate);
   mark(163,234,183);
-  route("hint","M706 245H728V218Q741 211 728 204V200Q741 193 728 186V179H768m-7 -5 7 5-7 5",teal);
+  route("hint","M706 228H728V218Q741 211 728 204V200Q741 193 728 186V179H768m-7 -5 7 5-7 5",teal);
   cue(5,"promotion",[251,213],[612,182]);
   left(163,272,"AZ loss → promote standby",15,orange,700);
   mark(163,276,199);
@@ -148,7 +155,7 @@ function createFinalInk() {
   mark(26,385,235);
   cue(9,"late-ack",[215,407],[770,177]);
   label(426,243,"Relay",15,teal,700);
-  route("outbox","M488 194H460V253H466Q472 242 478 253H487m-7 -5 7 5-7 5");
+  route("outbox","M488 194H460V231H466Q472 220 478 231H487m-7 -5 7 5-7 5");
   left(26,404,"Lease → extract → commit → ACK",16,ink,640);
   left(26,425,"Crash early? Replay may cost extra",15,orange,630);
   mark(26,409,253);
@@ -174,10 +181,10 @@ function createFinalInk() {
   left(338,425,"D8   Demo",16,slate,670);
   left(444,425,"At launch",16,slate,580);
   mark(444,408,125);
-  cue(13,"diagnose",[474,456]);
+  cue(13,"diagnose",[474,456],[595,262]);
   line("M338 436h272",rule,1.3);
-  left(338,455,"Postgres FTS → pgvector 0.3.2",16,blue,660);
-  left(338,475,"Missing? Check rank, then context",15,slate,610);
+  left(338,455,"RDS FTS + Milvus 2.2.0",16,blue,660);
+  left(338,475,"Tenant filter → IVF → merge k",15,slate,610);
   mark(338,460,245);
   cue(14,"verify",[474,501]);
   left(338,496,"Recheck access + ID + quote",16,ink,650);
