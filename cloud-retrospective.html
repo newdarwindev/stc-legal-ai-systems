@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloud infrastructure for cited answers · System design interview</title>
+<meta name="description" content="Follow a corrected manual through a bulk import, a worker crash and a live question. A 2022-compatible reference design for document Q&amp;A on AWS.">
+<link rel="stylesheet" href="cloud-retrospective.css">
+</head>
+<body>
+<header>
+  <span><svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 9 16 2l14 7-14 7z" fill="#dce7ff"/><path d="m2 16 14 7 14-7M2 23l14 7 14-7"/></svg>System design<span> interview</span></span>
+  <a href="cloud.html">Cloud board ↗</a>
+</header>
+<main>
+  <nav aria-label="Article sections">
+    <strong>In this case study</strong>
+    <a href="#region"><span>01</span> Region</a>
+    <a href="#intake"><span>02</span> Intake</a>
+    <a href="#recovery"><span>03</span> Recovery</a>
+    <a href="#capacity"><span>04</span> Capacity</a>
+    <a href="#query"><span>05</span> Query</a>
+    <a href="#release"><span>06</span> Release</a>
+  </nav>
+  <article>
+    <div class="kicker">Cloud infrastructure &nbsp; / &nbsp; Document Q&amp;A</div>
+    <h1>Serving cited answers during a bulk import</h1>
+    <p class="lead">Imagine a manual that says the timer starts at launch. An editor corrects that line on page 8 during a million-document import. Which sentence should a reader see when they open yesterday’s citation?</p>
+
+    <section id="region">
+      <div class="kicker">01 &nbsp; Region</div>
+      <h2>What needs its own machines?</h2>
+      <h3><a href="cloud.html#region/1">Reported component set</a></h3>
+      <p>The owner reported EC2 with Docker Compose hosting the API and Celery, plus S3, Redis, PostgreSQL, a model API and semantic retrieval. The report leaves dependency placement, networking, sizing, zone count, load balancing, managed services and any use of vectors unverified. It establishes no performance figures or rollout dates.</p>
+
+      <h3><a href="cloud.html#region/2">Reference design · One region, two zones</a></h3>
+      <p>Everything from here on is a <strong>2022-compatible reconstruction</strong>. All budgets and targets are illustrative. I’d design for losing one availability zone (AZ) and accept a regional outage. A public Application Load Balancer (ALB) spans public subnets in both zones. It routes HTTPS requests to healthy private API targets.</p>
+      <figure class="topology">
+        <div class="vpc">
+          <div class="label">AWS region &nbsp; / &nbsp; VPC</div>
+          <div class="edge">Public ALB <span>· HTTPS across both AZs</span></div>
+          <div class="zones">
+            <div><b>AZ A</b> · Private
+              <span>EC2 · API</span><span>EC2 · Query</span><span>EC2 · Ingestion</span>
+              <span class="db">RDS · Primary</span>
+            </div>
+            <div><b>AZ B</b> · Private
+              <span>EC2 · API</span><span>EC2 · Query</span><span>EC2 · Ingestion</span>
+              <span class="db">RDS · Standby</span>
+            </div>
+          </div>
+          <div class="broker">Private managed Redis · Celery job IDs</div>
+        </div>
+        <div class="routes">
+          <div><b>Regional S3</b>Via VPC gateway endpoint</div>
+          <div><b>External model API</b>Via public NAT and HTTPS</div>
+        </div>
+        <figcaption><strong>Illustrative placement.</strong> Each EC2 box is a separate pool. The VPC boundary encloses the network. S3 is regional and the provider is external. The routes shown are for private callers.</figcaption>
+      </figure>
+
+      <h3><a href="cloud.html#region/3">Private API placement</a></h3>
+      <p>Scanned pages can monopolize CPU and memory. I’d keep API replicas, bounded synchronous query services and asynchronous ingestion workers on separate private EC2 pools in each AZ. That buys isolation at the price of idle instances. Cap database connections and reserve provider capacity per workload too. If query wait rises during imports, check these shared limits before adding hosts.</p>
+      <p>Security groups restrict the API listener to the ALB and the query service to the API. Restrict database and broker access by caller and scope IAM roles to required S3 operations. For resilient provider access, route HTTPS through a public NAT gateway in each active AZ and the VPC internet gateway. A shared NAT costs less and ties both zones to one exit.</p>
+    </section>
+
+    <section id="intake">
+      <div class="kicker">02 &nbsp; Intake</div>
+      <h2>When can the API issue a receipt?</h2>
+      <h3><a href="cloud.html#intake/1">Direct upload and pinned S3 version</a></h3>
+      <p>Sending a scan through an API replica would hold a connection and move the bytes twice. Instead, authenticate the editor, authorize the collection and issue a short-lived signed PUT for one new key. The client sends the bytes directly to a private, versioned S3 bucket and returns the upload ID and S3 version ID to the API.</p>
+      <p>Resolve the key from the editor’s upload record. Through the S3 gateway endpoint, issue a <code>HEAD</code> for that version and verify its size and checksum against the expected values. Pin bucket, key and version for every read. A later PUT to that key can’t change the accepted input. Expire abandoned uploads separately and retain every referenced version.</p>
+
+      <h3><a href="cloud.html#intake/2">Postgres commit and outbox</a></h3>
+      <p>Finalization is synchronous. Under a transaction lock, check the tenant’s retry key first. Return the existing receipt for the same input and reject a conflicting reuse. Reserve a conservative page budget against all unfinished work, including pages in service. Defer the request if it won’t fit. Reconcile the reservation after counting pages and pause for more room before exceeding it.</p>
+      <p>In one transaction on the RDS PostgreSQL writer, save the pinned revision, job, initial stage, reservation and an outbox row. Only then return <code>202 Accepted</code> with a job ID. This is the handoff. A successful PUT alone leaves no processing obligation. A lost HTTP response is safe to retry with the same key.</p>
+
+      <h3><a href="cloud.html#intake/3">Redis hints and bounded Celery workers</a></h3>
+      <p>A private dispatcher reads committed outbox rows and sends job IDs through managed Redis. A Celery worker checks the stage in Postgres, claims a timed lease with a new generation number and fetches the pinned bytes through the S3 gateway endpoint. Redis can lose or repeat a hint. Postgres owns job progress and results.</p>
+      <p>Run optical character recognition (OCR) locally on scans. Send only the page text needed for extraction to the public model endpoint over HTTPS via NAT. Bound OCR slots and provider calls independently. Limit prefetch and per-tenant work. Reserve admission space and extraction tokens for edits so a bulk tenant can’t occupy every slot. Let imports borrow idle processing time in short batches. Bulk completion slows when corrections arrive.</p>
+    </section>
+
+    <section id="recovery">
+      <div class="kicker">03 &nbsp; Recovery</div>
+      <h2>Who finishes a job after a crash?</h2>
+      <h3><a href="cloud.html#recovery/1">Commit before ACK and replay</a></h3>
+      <p>Consider a worker extracting page 8. In one transaction, require its current, unexpired lease generation, upsert the result by revision, stage and page, record stable span IDs, advance progress once and enqueue any next stage in the outbox. Acknowledge the Celery task only after commit. A worker that lost its lease must discard its write.</p>
+      <figure class="crash">
+        <div class="label">Failure drill &nbsp; / &nbsp; Kill the page worker</div>
+        <div class="track"><span>Lease</span><span>Extract</span><strong>Commit</strong><span>ACK</span></div>
+        <div class="fork">
+          <div><b>Crash before commit</b>Lease expires. A replacement reclaims the page and may pay for extraction again.</div>
+          <div><b>Crash after commit</b>A duplicate finds the saved result, skips extraction and acknowledges the task.</div>
+        </div>
+        <figcaption>One durable result per page. An external call can run twice if the first response never reaches Postgres.</figcaption>
+      </figure>
+      <p>A periodic reconciler looks for unsent events, overdue runnable jobs and expired leases. It reissues hints with backoff, jitter and a retry cap, even if Redis lost an already dispatched message. Quarantine repeated failures for review. Keep the last published revision visible until its replacement is complete.</p>
+
+      <h3><a href="cloud.html#recovery/2">AZ loss and RDS failover</a></h3>
+      <p>Remove the writer’s zone in a drill. The ALB directs new traffic to surviving healthy targets. An interrupted request can fail. The client owns bounded retries and must reuse the receipt key. Check whether the surviving pools can actually serve the offered load. Shed bulk work first.</p>
+      <p>Assume RDS PostgreSQL Multi-AZ with one writable primary and a failover standby. The standby adds cost and write overhead without adding read capacity. During promotion, pause acceptance and lease claims. Reconnect to the writer endpoint, discard stale connections and resolve uncertain commits by key before retrying.</p>
+
+      <h3><a href="cloud.html#recovery/3">Recovery limits and observable symptoms</a></h3>
+      <p>Time the first successful write, the first reclaimed job and the return to normal backlog age separately. No recovery duration is guaranteed. Growing outbox age suggests a dispatch problem. If Redis is down, accept only while durable headroom remains. Rising lease expirations with stable dispatch suggest stalled workers or database waits. Provider throttles across healthy zones call for backoff. A regional outage needs a separate restore plan and tested backups.</p>
+    </section>
+
+    <section id="capacity">
+      <div class="kicker">04 &nbsp; Capacity</div>
+      <h2>Would more workers drain the queue?</h2>
+      <h3><a href="cloud.html#capacity/1">Illustrative data and spend budgets</a></h3>
+      <p><strong>1M documents × 10 pages × 2 passages = 20M active passages.</strong> At an illustrative 2 KiB per encoded passage, that is about 38 GiB before index and database overhead. Sample real rows and indexes before choosing storage. Add staging, retained revisions, write logs and backup space separately. Budget S3 from original bytes across retained versions. Passage count alone can’t size a database instance.</p>
+      <p>For one accounting period, allocate the standing cost of EC2 pools, RDS with standby, Redis, ALB and NAT hours between intake and query by reserved capacity. Add metered storage, requests, I/O, transfer, OCR and model usage to the path that incurred them. Count each charge once.</p>
+      <dl class="cost">
+        <dt>$ per accepted page</dt><dd>(Allocated intake spend + intake usage) ÷ distinct accepted revision pages</dd>
+        <dt>$ per answered question</dt><dd>(Allocated query spend + query usage) ÷ questions returning supported answers</dd>
+      </dl>
+      <p>Include failed attempts, retries and refusals in spend. Replays never inflate the page count. Refusals never inflate answers. Report completion and refusal rates alongside unit costs so a cheap receipt can’t hide unfinished work.</p>
+
+      <h3><a href="cloud.html#capacity/2">How fast does the queue fill?</a></h3>
+      <p>Assume every scan visits OCR, provider extraction and database persistence once. Their ceilings are <strong>80, 40 and 90 pages/min</strong> respectively, with indexing keeping up. For example, 40,000 extraction tokens/min at 1,000 tokens/page gives 40 pages/min. With 60 arriving each minute, unfinished work grows by <strong>20 pages/min</strong>.</p>
+      <p>Starting empty with 600 pages of headroom, we hit the cap in <strong>about 30 minutes</strong>, ignoring startup, reservations for edits and retries. Then defer excess work. At this mix, 60,000 tokens/min only matches arrivals. Draining the queue requires more capacity or fewer admissions.</p>
+
+      <h3><a href="cloud.html#capacity/3">Scale the constrained tier</a></h3>
+      <table>
+        <caption>What would change the deployment?</caption>
+        <thead><tr><th scope="col">Decision</th><th scope="col">Trigger for a change</th><th scope="col">Tradeoff</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Provider quota</th><td>Oldest job age rises at the token ceiling while OCR and writes have room.</td><td>Buy quota or cut tokens and retest quality. More OCR hosts sit idle.</td></tr>
+          <tr><th scope="row">EC2 + Compose</th><td>Host drains or failed rollouts repeatedly delay safe releases.</td><td>Test managed container scheduling against migration and on-call costs.</td></tr>
+          <tr><th scope="row">Redis transport</th><td>Broker recovery repeatedly misses the job freshness target.</td><td>Trial a managed queue such as SQS. Validate Celery visibility, redelivery, late ACKs and retry behavior first.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="query">
+      <div class="kicker">05 &nbsp; Query</div>
+      <h2>Which revision answers the question?</h2>
+      <h3><a href="cloud.html#query/1">Trace the question through a revision fence</a></h3>
+      <p>“When does the timer start?” The API authenticates the reader and calls the private query service synchronously. Read permissions and published revision IDs in one consistent snapshot. Filter by collection and those revisions before ranking. Pass only the question and necessary authorized excerpts with short span IDs to the external model over HTTPS. Keep the raw files, retrieval and ID mapping private.</p>
+      <p>Start with indexed text search in Postgres and score the filtered candidates in the private query pool. Check whether paraphrases retrieve the right evidence. Consider a separate private approximate index only if measured retrieval time breaks the budget and a replay preserves recall and access checks. It adds storage, rebuilds and a second place to enforce the revision filter.</p>
+      <p>Publish the correction by atomically switching the active pointer only when all passages are searchable and the revision is still the newest requested. An in-flight answer can finish against its pinned snapshot. Recheck access and resolve each returned ID to document, revision, page and exact span. The old citation still opens the old sentence. New questions see the correction.</p>
+
+      <h3><a href="cloud.html#query/2">When is a second call worth it?</a></h3>
+      <p>Abstain on missing evidence. Draft once on clear evidence. Only conflicting passages justify a comparison, and only if a slot, time for verification and tokens remain. Reserve the prompt and maximum output before each attempt. Under a <strong>2,000-token threshold per question</strong>, 1,200 + 600 = 1,800 leaves 200. Count retries too. Keep this separate from ingestion tokens per minute.</p>
+
+      <h3><a href="cloud.html#query/3">Size from the mean and test the tail</a></h3>
+      <p>Suppose every question gets a draft and one in five needs a check. At 10 questions/s × 1.2 calls/question, the pool sees 12 calls/s. At a two-second mean, that’s <strong>24 calls in flight on average</strong> against an illustrative limit of 32 across both zones. Measure end-to-end p95 separately against a proposed four seconds. Two sequential calls at the mean would consume that entire budget.</p>
+      <p>Trace authorization, retrieval, slot wait, provider time and citation checks per request. If most late requests would meet four seconds without slot wait, test more slots within quota. If generation dominates, skip the optional call. Return only verified claims, abstain on unresolved evidence and surface dependency timeouts as service errors.</p>
+    </section>
+
+    <section id="release">
+      <div class="kicker">06 &nbsp; Release</div>
+      <h2>Would I put the second call on the live path?</h2>
+      <h3><a href="cloud.html#release/1">Infrastructure and answer-quality guardrails</a></h3>
+      <p>First set limits for errors, spend, queue age and completion lag. Track upload finalization to receipt separately from acceptance to searchable publication. For questions, measure request to final response, slot saturation, throttles and refusals. Correlate stages with opaque trace IDs and durations. Keep documents, prompts, questions, responses, signed URLs and credentials out of logs.</p>
+      <p>Veto any unauthorized citation, broken revision pointer, critical unsupported claim or lost accepted job. Test whether an answer is supported even when its pointer resolves. A fast answer can still cite the wrong sentence.</p>
+
+      <h3><a href="cloud.html#release/2">Paired replay on fixed snapshots</a></h3>
+      <p>Freeze questions, access scope, revisions, retrieved passages and arrival times. Pair a single draft with the conditional comparison on each case. Include clean text, noisy scans, conflicting headings and unanswerable questions. Delete the supporting line in a separate fixture to test abstention.</p>
+      <p>Automatically verify each citation’s document, revision, page, span and exact quote. Reviewers who can’t see the variant grade each claim as supported, contradicted or unsupported, flag omissions and judge whether abstention was warranted. For each slice, compare claim support, answers with unsupported claims, false refusals on answerable cases, errors, p95 and cost per answer. Where there are no answers, report total spend and refusals.</p>
+      <p>Require better conflict resolution without worse support or more false refusals in any slice. Veto a variant that breaches the token cap, four-second p95 target or operational limits. If the comparison is inconclusive, keep the single draft.</p>
+
+      <h3><a href="cloud.html#release/3">Shadow, expand or roll back</a></h3>
+      <p>Shadow eligible traffic under a separate quota with no user-visible output or publication writes. Expand to a small cohort only after the gates pass, then recheck each slice before widening. On a breach, halt expansion and route back to the known configuration. Drain compatible work and reconcile leases. Keep S3 versions, Postgres jobs, committed results and published pointers intact.</p>
+      <p class="implementation-notes"><strong>AWS behavior used in the reference design:</strong> <a href="https://docs.aws.amazon.com/vpc/latest/userguide/vpc-example-private-subnets-nat.html">two-zone VPC topology</a>, <a href="https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html">S3 gateway endpoint</a>, and <a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html">RDS single-standby failover</a>.</p>
+    </section>
+  </article>
+</main>
+<footer><a href="#region">↑ Back to Region</a><a href="cloud.html">Open the cloud whiteboard ↗</a></footer>
+</body>
+</html>
