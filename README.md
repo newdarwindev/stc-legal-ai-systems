@@ -15,7 +15,7 @@ The public copies can differ from early private layouts. The archive identifies 
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open http://127.0.0.1:8000/#s05 or open `index.html` directly offline. Left and Right, Page Up and Page Down, the arrow buttons and horizontal swipes move one beat. Shortcuts leave focused controls alone. Play advances every 15 seconds. Manual navigation or focusing the feedback form pauses playback.
+Open http://127.0.0.1:8000/#s05 or open `index.html` directly offline. Left and Right, Page Up and Page Down, the arrow buttons and horizontal swipes move one beat. Shortcuts leave focused controls alone. Reset returns to the current slide’s first step. Home and End jump to the first and last boards. Steps advance manually.
 
 Motion starts off when the system requests reduced motion. The Motion switch stops effects immediately, leaving the complete illustration in place. Use ↻ to replay the current illustration without changing the URL. Each board links to local PDF pages. Expand **Trace & assumptions** below the controls for the text equivalent and implementation details.
 

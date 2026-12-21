@@ -122,7 +122,19 @@ function illustrate(slide,step,animated) {
         text((x+end)/2,y-9,label,tint,19).setAttribute("class","wire-label");
       }
     });
-    shift(result(outcome,color),"ledger",0,-14,events.length*420,330);
+    shift(result(outcome,color,events.length===5?325:334),"ledger",0,-14,events.length*420,330);
+  }
+
+  // Each lane is a separate experiment, with its input and outcome left visible.
+  function compare(header,rows,conclusion,color=green){
+    text(260,31,header,ink,21);
+    rows.forEach(([action,input,condition,output,state,tint],i)=>{
+      const y=90+i*82;
+      box(117,y,input,condition,212);
+      send(action,[[223,y],[297,y]],tint,i*480,370);
+      shift(box(403,y,output,state,212,tint),action+"-state",-32,0,i*480+290,320);
+    });
+    shift(result(conclusion,color),"conclude",0,-14,rows.length*480);
   }
 
   function intake(j){
@@ -133,7 +145,7 @@ function illustrate(slide,step,animated) {
       store(439,91,"S3","scans",128);
       wire("submit",[[118,80],[188,80]],"POST",152,66);
       wire("store-original",[[308,80],[375,80]],"PUT",342,66,300);
-      wire("job-response",[[188,108],[118,108]],"202",149,136,550);
+      wire("job-response",[[188,108],[118,108]],"ID",149,136,550);
       box(248,195,"Redis","page queue",120);
       wire("enqueue",[[248,121],[248,163]],"job ID",289,149,670);
       box(248,301,"Celery","PaddleOCR",120);
@@ -142,10 +154,10 @@ function illustrate(slide,step,animated) {
       store(439,300,"PostgreSQL","page facts",137);
       wire("save",[[308,301],[370,301]],"SQL",339,285,1580);
       wire("poll",[[36,121],[36,152],[202,152],[202,121]],"GET job",84,143,1830);
-      text(79,248,"→ payload",blue);
-      path("M15 276h23",muted,1.5,root,"6 4");
-      text(85,282,"boundary",muted);
-      text(79,316,"× failure",red);
+      text(82,208,"Reported",ink);
+      text(82,235,"stack",ink);
+      text(82,278,"Proposed",blue);
+      text(82,305,"→ flow",blue);
       return "Browser posts to EC2. API stores bytes in S3 and queues an ID. Celery reads the scan, runs OCR and saves facts in PostgreSQL. Review uses the API.";
     }
     if(j===1){
@@ -172,10 +184,11 @@ function illustrate(slide,step,animated) {
       wire("read",[[183,72],[321,72]],"GET r1",252,58);
       store(410,222,"PostgreSQL","F8 + B",178);
       wire("carry-locator",[[410,104],[410,185]],"span B",460,153,420);
-      box(105,222,"Draft","9 boxes [B]",163);
+      box(105,222,"Partial draft","9 boxes [B]",163);
       wire("cite",[[321,222],[187,222]],"F8 + locator",254,206,820);
       wire("reopen",[[105,190],[105,109]],"p42",137,154,1230,green);
       trace(path("M49 248H161",green),"select-span",1130);
+      shift(text(260,281,"p42 open · p43 missing",red),"flag-missing",0,-15,1320);
       result("B = D2 / r1 / p42 / [80,96)");
       return "Extracted fact F8 retains locator B. Open the cited revision even while p43 is pending.";
     }
@@ -184,10 +197,10 @@ function illustrate(slide,step,animated) {
     trace(path("M215 61V76H485V61",blue,3),"range");
     for(const n of [0,6,15])text(35+n*30,103,String(n),ink);
     box(102,176,"Lawyers","6–15 daily",174);
-    box(412,176,"Page facts","corrected",170);
+    box(412,176,"Page facts","9 → 8 (example)",170);
     wire("edit",[[189,176],[327,176]],"edit",258,160,400);
-    box(412,292,"Document","summary",170);
-    box(102,292,"Case","summary",174);
+    box(412,292,"Document","rebuild",170);
+    box(102,292,"Case","invalidate",174);
     wire("recompute",[[412,208],[412,260]],"Δ fact",457,240,820);
     wire("revise-summary",[[327,292],[189,292]],"roll up",258,276,1200);
     return "6–15 lawyers used the system daily. Proposed edits propagate from facts to document and case summaries.";
@@ -206,55 +219,59 @@ function illustrate(slide,step,animated) {
         ["submit",0,1,"POST PDF"],["store-original",1,2,"PUT key"],
         ["locator",2,1,"200 OK"],["record-job",1,3,"COMMIT (J-07, key)"],
         ["return-job",1,0,"202 J-07",green]
-      ],"PostgreSQL durable before HTTP 202");
+      ],"PostgreSQL durable · OCR still pending");
+      // The failed insert branches off before a successful response.
+      trace(path("M445 244H491V342H460",red,2),"failed-insert",1500,420);
+      shift(text(260,349,"INSERT fails → orphan S3 key · no 202",red,19),"orphan",0,-13,1930);
       return "After the S3 write, persist the job and its object key in PostgreSQL before returning 202.";
     }
     if(j===2){
       box(92,56,"EC2 API","J-07",154);
       store(426,55,"PostgreSQL","jobs + facts",162);
-      wire("record-job",[[169,56],[345,56]],"INSERT job",257,42);
+      wire("record-job",[[169,56],[345,56]],"job + intent",257,42);
       box(92,187,"Redis","Celery broker",154);
-      wire("enqueue",[[92,88],[92,155]],"task ref",142,121,420);
+      trace(path("M92 88V112",red,2),"publish-attempt",330,150);
+      trace(path("M82 113l20 20m0 -20l-20 20",red,3),"publish-failed",480,260);
+      text(217,104,"publish failed",red);
+      wire("enqueue",[[345,70],[288,70],[288,132],[145,132],[145,155]],"rescan",222,153,820);
       box(426,187,"Celery","page worker",162);
-      wire("dispatch",[[169,187],[345,187]],"J-07 / p42",257,170,860);
-      for(let i=0;i<4;i++)shift(rect(194+i*34,199,28,15,blue),"queue-page",-84,0,610+i*100,410);
+      wire("dispatch",[[169,187],[345,187]],"J-07 / p42",257,185,1270);
+      shift(rect(247,199,28,15,blue),"queue-page",-84,0,1090,410);
       store(92,302,"S3","r1.pdf",154);
-      wire("read-scan",[[169,302],[426,302],[426,219]],"GET → PDF bytes",286,286,1290);
-      wire("commit-result",[[426,155],[426,92]],"COMMIT",368,130,1700);
+      wire("read-scan",[[169,302],[426,302],[426,219]],"GET → PDF bytes",286,286,1710);
+      wire("commit-result",[[426,155],[426,92]],"COMMIT",368,130,2150);
       return "Redis carries a task reference. Celery reads S3, then writes the result to PostgreSQL. The browser polls by job ID.";
     }
-    boundary(320,35,192,245,"Model API");
-    box(110,35,"Redis","",180);
-    wire("read-task",[[110,56],[110,113]],"task ID",159,90);
-    box(110,145,"Celery","route by task",180);
+    text(260,25,"EC2 / Docker Compose · S3 → Celery");
+    box(103,85,"Provider","429",176,red);
+    wire("rate-limit",[[191,85],[323,85]],"back off",257,69,0,red);
+    box(411,85,"Redis retry","slots 4 → 2",176,red);
     for(const [i,name] of ["GPT-3.5","GPT-4"].entries()){
-      const y=95+130*i;
-      box(416,y,name,i?"complex":"routine",158);
-      wire(i?"route-complex":"route-routine",[[200,145],[234,145],[234,y],[337,y]],"HTTPS",282,y-14,430+400*i);
+      const y=163+i*63;
+      text(16,y,name,ink,20,root,"start");
+      const cents=[2,6][i];
+      grow(rect(126,y-19,33*cents,23,i?blue:muted),i?"route-complex":"route-routine",520+440*i);
+      text(505,y,cents+"¢ · "+(i?"1 fix":"4 fixes")+" / 10",ink,20,root,"end");
     }
-    store(110,272,"PostgreSQL","case tokens",184);
-    wire("meter",[[110,177],[110,235]],"Σ tokens",168,213,1260,green);
-    text(260,343,"EC2 / Docker Compose → S3 GET by key",muted);
-    return "Proposed worker placement and token ledger. In 2023 routine tasks used GPT-3.5 and complex tasks used GPT-4.";
+    text(260,277,"Same 10 hard pages · compare total spend");
+    shift(result("PostgreSQL · +4¢ buys 3 fewer fixes"),"meter",0,-18,1420);
+    return "Synthetic alternatives. After a 429, back off and reduce concurrency. Compare case cost and reviewer fixes on matched pages.";
   }
 
   function capacity(j){
     if(j===0){
-      boundary(171,35,339,250,"Shared EC2 · hypothesis");
-      box(65,98,"Browser","poll",115);
-      box(269,98,"API","slots busy",140,red);
-      box(431,98,"Postgres","wait?",128);
-      wire("read-state",[[123,98],[199,98]],"GET",151,79);
-      wire("sql",[[339,98],[367,98]],"SQL",353,60,320);
-      box(65,223,"Browser","upload",115);
-      box(269,223,"Redis","page jobs",140);
-      box(431,223,"Celery","CPU ↑",128,red);
-      wire("upload-burst",[[123,223],[148,223],[148,153],[232,153],[232,130]],"POST",107,164,610,red);
-      wire("job-ids",[[288,130],[288,191]],"IDs",314,167,880);
-      wire("work",[[339,223],[367,223]],"tasks",367,179,1150);
-      for(let i=0;i<6;i++)grow(rect(206+i*21,263,16,12,red),"saturate",880+i*120);
-      result("Compare GET p95, SQL waits, queue age",red);
-      return "Competing upload work can consume shared CPU. Measure request slots and database waits before adding capacity.";
+      const signals=[["GET p95",40,40,"ms"],["SQL wait",5,5,"ms"],["Oldest",20,90,"s"],["Workers",8,8,"/8"],["HTTP 429",0,12,"/min"]];
+      text(260,29,"Same page mix · before → during upload");
+      signals.forEach(([name,a,b,unit],i)=>{
+        const y=72+48*i;
+        text(12,y,name,ink,20,root,"start");
+        const scale=186/Math.max(a,b);
+        rect(138,y-17,a*scale,8,muted);
+        grow(rect(138,y-4,b*scale,11,b>a?red:blue),"signal-"+i,200*i,a/b);
+        text(505,y+5,a+" → "+b+" "+unit,ink,20,root,"end");
+      });
+      result("429s climb → back off before scaling",red);
+      return "Status and database waits stay flat while queue age and throttling rise. Check task runtimes and provider quota.";
     }
     if(j===1){
       box(77,155,"ALB","HTTPS",126);
@@ -273,11 +290,13 @@ function illustrate(slide,step,animated) {
         boundary(175,y-47,164,96,"AZ "+tag);
         box(257,y,"EC2 · API "+tag,"stateless",136);
         wire("balance-"+i,[[111,151],[133,151],[133,y],[189,y]],
-          i?"GET J-07":"POST PDF",i?81:118,y-14,i*440);
+          i?"GET J-07":"POST PDF",i?81:118,y-14,i*970);
         store(446,y,i?"PostgreSQL":"S3",i?"jobs":"scans",135);
-        wire("shared-state-"+i,[[325,y],[378,y]],i?"SQL":"PUT",352,y-14,400+i*440);
+        wire("shared-state-"+i,[[325,y],[378,y]],i?"SQL":"PUT",352,y-14,400+i*970);
       }
-      result("A or B → Redis → Celery · IDs only");
+      trace(path("M190 117L323 50",red,3),"lose-a",690,280);
+      trace(path("M382 257L506 195",red,3),"lose-db",1840);
+      shift(result("A down → B serves · DB down → no status",red),"status-outage",0,-14,2190);
       return "ALB routes to healthy APIs in separate zones. Both share object and job state. A handles the upload and B reads status.";
     }
     const backlog=450,intake=25,capacity=40,minutes=backlog/(capacity-intake);
@@ -308,21 +327,33 @@ function illustrate(slide,step,animated) {
         box(x,104,"try "+(i+1),"timeout",130,red);
         trace(path("M"+(x-10)+" 152l20 20m0 -20l-20 20",red,2.5),"attempt-failed",i*390,300);
       }
-      text(260,31,"J-07 / page 42 · attempts ≤ 3");
+      text(260,31,"41 saved · page 42 · attempts ≤ 3");
       wire("mark-gap",[[435,179],[435,199],[328,199],[328,222]],"persist",379,191,890,red);
       shift(box(260,254,"Manual review","p42 failed → ACK",245,red),"quarantine",0,-12,1170);
-      result("p1…41 durable · J-07 partial");
+      shift(result("J-07 partial · withhold p42 claims",red),"withhold-page",0,-16,1580);
       return "Persist a terminal gap before acknowledging the third failure. Keep other results.";
     }
-    const delivery=["deliver",0,1,"J-07 / p42"];
-    const events=[
-      [delivery,["commit",1,2,"COMMIT K"],["saved",2,1,"durable",green],["interrupt",1,null,"crash · no ACK"]],
-      [delivery,["early-ack",1,0,"ACK",red],["before-write",1,null,"crash · no write"]],
-      [["redeliver",0,1,"retry p42"],["reuse",1,2,"SELECT K"],["found",2,1,"done · hit",green],["ack-after-commit",1,0,"ACK",green]]
-    ];
-    sequence(["Redis","Celery","PostgreSQL"],events[j],
-      ["42 saved · redelivery possible","41 saved · p42 lost","1 row · 1 call in this replay"][j],j===2?green:red);
-    return ["PostgreSQL commits before worker failure. No broker ACK.","Early ACK removes the task before any write.","ACK after commit. Redelivery finds the existing row and skips the provider."][j];
+    if(j===0){
+      sequence(["Redis","Celery","PostgreSQL"],[
+        ["deliver",0,1,"J-07 / p42"],["commit",1,2,"COMMIT K"],["saved",2,1,"durable",green],
+        ["interrupt",1,null,"link lost · no ACK"],["redelivery",0,1,"lease expires",red]
+      ],"42 saved · Redis may redeliver",red);
+      return "With late ACK and Redis visibility recovery, a lost worker or connection can leave an unacknowledged delivery. A disconnected task may still run.";
+    }
+    if(j===1){
+      compare("p42 committed · child dies before ACK",[
+        ["child-lost","Child lost","parent alive","Default","parent sends ACK",blue],
+        ["reject-child","Reject flag on","parent alive","Requeue","duplicate possible",red],
+        ["lost-parent","Worker gone","no ACK delivered","Redis timeout","may redeliver",red]
+      ],"All paths keep the committed row");
+      return "With late ACK, task_reject_on_worker_lost changes the surviving parent’s response to child loss. Compare whole worker loss.";
+    }
+    compare("Same K · page 42 · UNIQUE(K)",[
+      ["reuse","Replay after save","SELECT → hit","Skip call → ACK","1 row · 1 call",green],
+      ["repeat-call","Lost first reply","retry → miss","Call again → save","1 row · 2 calls",red],
+      ["race","Two misses","both call","Conflict → reuse","1 row · 2 calls",red]
+    ],"ACK after commit · reuse the winning row");
+    return "After redelivery, read K first. A lost response or concurrent misses can double provider cost despite a unique insert.";
   }
 
   // The first two beats share the V11 scores. IDs, grants and events
@@ -350,13 +381,13 @@ function illustrate(slide,step,animated) {
         text(317,y,event);
         text(450,y,dense.toFixed(2),blue);
       });
-      trace(path("M21 141H494",red,2.5),"dense-top-one",430);
+      shift(path("M21 141H494",red,2.5),"dense-top-one",0,124,230);
       trace(path("M100 193H215",green),"exclude-receipt",820);
-      result("k = 1  →  plan only  →  abstain",red);
+      shift(result("N = 1  →  plan only  →  abstain",red),"miss",0,-14,1080);
       return "Filter unauthorized and inactive rows first. The receipt is below the top-1 cutoff.";
     }
     if(j===1){
-      text(112,30,"Dense top 3",blue);
+      text(112,30,"Dense · N = 3",blue);
       text(408,30,"Pair top 2",blue);
       const pairs=top.slice(0,2);
       const ranked=[...pairs].sort((a,b)=>b.pair-a.pair);
@@ -380,47 +411,45 @@ function illustrate(slide,step,animated) {
       send("include-receipt",[[209,161],[310,87]],green,790,660);
       send("demote-plan",[[209,87],[310,161]],muted,790,660);
       text(408,237,"tail unchanged",muted);
-      result("final k = 1  →  "+ranked[0].id+" · "+ranked[0].source.toLowerCase());
+      trace(path("M310 124H503",green,2),"final-cut",1470);
+      text(260,295,"Depth 1 leaves B below k = 1",red,19);
+      shift(result("final k = 1  →  "+ranked[0].id+" · "+ranked[0].source.toLowerCase()),"select-b",0,-14,1710);
       return "Three hits include the receipt. Score the first two pairs and promote B to rank one.";
     }
     if(j===2){
-      box(125,38,"Words + facts","",204);
-      box(395,38,"Dense hits","",204);
-      wire("fuse-span-a",[[125,59],[125,105],[159,105]],"IDs",100,94);
-      wire("fuse-span-b",[[395,59],[395,105],[361,105]],"IDs",420,94);
-      box(260,105,"Dedup span IDs","",200,blue);
-      text(260,160,"Date · ranked sections + citations",ink);
-      const spans=[520,720,640],scale=300/1880;
-      for(const [i,budget] of [1168,5264].entries()){
-        const y=183+i*90;
-        text(10,y+22,i?"8K":"4K",ink,20,root,"start");
+      const ranked=top.slice(0,2).sort((a,b)=>b.pair-a.pair);
+      const sizes={B:720,A:520};
+      text(260,30,"Dedup span IDs · keep citations intact");
+      text(260,70,"B · received 9 (720) → A · plan 12 (520)",blue);
+      for(const [i,budget] of [640,1240].entries()){
+        const y=111+i*103;
         let used=0;
-        spans.forEach((size,k)=>{
-          const fits=used+size<=budget;
-          const x=62+scale*used,w=scale*size;
-          const section=group(x,y);
-          const bar=rect(0,0,w-2,32,k===1?red:blue,0,"none",section);
-          if(fits){
-            grow(bar,"pack-"+size,510+k*310);
-            shift(text(w/2,23,String(size),paper,20,section),"place-token-count",0,-15,550+k*310);
-            used+=size;
-          }else{
-            effect(bar,"drop-720",[{translate:"0 0",opacity:0},{opacity:1,offset:.2},
-              {translate:"0 38px",opacity:0}],790,470);
-            bar.setAttribute("opacity",0);
+        const packed=[];
+        for(const [k,{id}] of ranked.entries()){
+          const size=sizes[id],x=20+used*.28;
+          if(used+size>budget){
+            trace(path("M369 100l20 20m0 -20l-20 20",red,3),"drop-"+id,220);
+            text(450,117,id+" > "+budget,red);
+            continue;
           }
-        });
-        if(!i)path("M"+(62+budget*scale)+" "+(y-5)+"v43",ink);
-        text(504,y+23,i?"abstain":"drop 720",red,20,root,"end");
-        text(62,y+60,used.toLocaleString("en-US")+" / "+budget.toLocaleString("en-US")+" tokens",muted,19,root,"start");
+          grow(rect(x,y,size*.28-2,32,id==="B"?green:blue),"pack-"+id,510+i*620+k*310);
+          shift(text(x+size*.14,y+23,id+" · "+size,paper),"place-"+id,0,-10,620+i*620+k*310);
+          packed.push(id);
+          used+=size;
+        }
+        path("M"+(20+budget*.28)+" "+(y-6)+"v45",ink);
+        text(20,y+65,used+" / "+budget+" tokens · prompt ["+packed.join(", ")+"]",ink,20,root,"start");
       }
-      return "Merge by span ID. In the separate date replay 720 tokens exceed the remaining budget at 4K. The 8K prompt admits a conflict.";
+      shift(result("B dropped → abstain · B packed → verify"),"verify-pack",0,-14,1880);
+      return "Hold the top two fixed. Only A fits at 640. At 1240 the model sees both events.";
     }
     box(96,51,"B · receipt","9 received",165);
     wire("ground-answer",[[179,51],[311,51]],"span B",245,36);
-    box(408,51,"9 boxes","",185);
+    shift(box(408,51,"9 boxes","",185),"generate-nine",-65,0,370);
     shift(text(408,105,"[B] r1 / p42",green),"attach-citation",0,-22,520);
-    shift(text(15,147,"B missing  →  abstain",red,20,root,"start"),"withhold",30,0,810);
+    text(118,117,"12 [B] · misread",red);
+    trace(path("M25 111H210",red,3),"reject-value",820);
+    shift(text(260,152,"9 [A] fails support · B missing → abstain",red),"withhold",30,0,1110);
     path("M13 166H506",line,1);
     text(16,201,"E2E p95",ink,20,root,"start");
     const x=167,scale=.34,target=x+600*scale;
@@ -428,7 +457,7 @@ function illustrate(slide,step,animated) {
     for(const [i,[setting,ms]] of [["Hybrid ∥",539],["Dense + 2",654],["Dense + 5",768]].entries()){
       const y=222+i*46;
       text(16,y+17,setting,ink,20,root,"start");
-      grow(rect(x,y,ms*scale,21,ms<=600?green:blue),"latency-"+ms,580+i*210);
+      grow(rect(x,y,ms*scale,21,ms<=600?green:blue),"latency-"+ms,1480+i*210);
       text(509,y+17,ms+" ms",ink,19,root,"end");
     }
     path("M"+target+" 210V345",red,2,root,"4 5");
@@ -460,8 +489,8 @@ function illustrate(slide,step,animated) {
         const cell=box(37+63*i,148,id,"",50,changed?blue:muted);
         if(changed)shift(cell,"replace-chunks",0,-34,390,520);
       }
-      text(255,155,"Δ D2 only",blue);
-      result("D2/r1 → chunks → facts → cited drafts");
+      text(255,155,"Δ p42 only",blue);
+      shift(result("Δ fact → summaries + cited drafts stale"),"dirty-drafts",0,-14,1400);
       return "Rebuild r2 for D2 and its dependents only. Preserve independent rows.";
     }
     if(j===2){
@@ -475,9 +504,10 @@ function illustrate(slide,step,animated) {
       wire("admit-replacement",[[396,98],[396,156]],"IDs",426,135,680);
       box(396,188,"SQL join","grant + rev",184);
       wire("match-active",[[396,220],[396,262]],"valid",432,249,1110,green);
-      text(396,284,"swap index",green);
-      result("Current only · reject stale cache hits");
-      return "Invalidate the old index, summary and answer. Admit only authorized IDs matching the current page.";
+      text(396,284,"serve r2",green);
+      trace(path("M329 276h135",red,3),"revoke",1660);
+      shift(result("Grant revoked → 403 even for r2",red),"deny-current",0,-14,1810);
+      return "Rebuild independently of user access. Check current PostgreSQL grants and source revisions again before serving even a fresh hit.";
     }
     sequence(["Reviewer","API","PostgreSQL"],[
       ["reopen-r2",0,1,"open B@r2"],["compare-revision",1,2,"read active"],
@@ -488,10 +518,13 @@ function illustrate(slide,step,animated) {
 
   function evaluation(j){
     if(j===0){
-      text(260,28,"Hold out entire cases · freeze labels",ink);
+      text(104,28,"Dev C6",ink);
+      text(342,28,"Test C7 · all revisions",ink);
+      trace(path("M180 6v28",red,3),"case-boundary");
+      shift(text(260,54,"C7/r1 + C7/r2 stay together",blue,18),"hold-out",92,0,230);
       ["Quantity","Date","Place","Fee"].forEach((q,i)=>{
         const x=69+i*127;
-        shift(box(x,92,q,i===3?"refuse":"cite",118,i===3?red:ink),"freeze-question",0,-25,i*110);
+        shift(box(x,99,q,i===3?"refuse":"cite",118,i===3?red:ink),"freeze-question",0,-25,i*110);
       });
       send("control-split",[[260,134],[260,161],[124,161],[124,211]],blue,470);
       send("test-split",[[260,134],[260,161],[397,161],[397,211]],green,470);
@@ -519,29 +552,41 @@ function illustrate(slide,step,animated) {
           text(x+135,y+7,count+"/3",ink,20);
         });
       });
-      result("Fee held 1/1 · all three settings");
+      result("k=3 · date + place withheld · fee refused");
       return "V10 counts. More retrieved gold pages can coincide with fewer supported answers.";
     }
     if(j===2){
-      const stages=[16,Math.max(42+45,0),60,16,130,155];
-      text(260,27,"Event 1 · "+stages.reduce((sum,ms)=>sum+ms,0)+" ms",muted);
+      const dense=42+45,lexical=55;
+      const stages=[16,Math.max(dense,lexical),60,16,130,155];
+      const total=stages.reduce((sum,ms)=>sum+ms,0);
+      text(260,24,"Wall "+total+" ms · dense 87 ∥ lexical 55",ink);
       let offset=28;
       for(const [i,ms] of stages.entries()){
-        const bar=rect(offset,42,ms-1,22,i===2?red:i%2?blue:muted);
-        grow(bar,"stage-"+i,80*i,0,"X",240);
+        const bar=rect(offset,36,ms-1,15,i===2?red:i%2?blue:muted);
+        const start=[0,100,530,740,830,1060][i];
+        grow(bar,"stage-"+i,start,0,"X",i===1?430:210);
+        if(i===1)grow(rect(offset,54,lexical,11,green),"lexical",start,0,"X",270);
         offset+=ms;
       }
-      text(260,94,"Pair deadline 60 ms · 20 rounds each");
+      text(260,91,"V11 · 4 questions × 20 · 60 ms timeout");
       for(const [i,name] of ["Quantity","Date","Place","Fee"].entries()){
         const y=126+i*33;
         text(10,y+7,name,ink,20,root,"start");
         for(let k=0;k<20;k++){
           const cell=rect(115+19.7*k,y-10,14,20,red);
-          shift(cell,"timeout",0,-12,500+k*48+i*50,280);
+          shift(cell,"timeout",0,-12,1190+k*48+i*50,280);
         }
       }
-      shift(text(260,269,"80 / 80 timeouts → use scoped order",red),"restore-order",0,-15,1590);
-      result("599 ms p95 · 67% supported",red);
+      // Illustrate nearest rank without inventing individual V11 timings.
+      const count=80,rank=Math.ceil(.95*count);
+      text(12,267,"Sorted wall times",ink,19,root,"start");
+      const x=195,spacing=3.8;
+      for(let i=1;i<=count;i++){
+        const selected=i===rank;
+        const tick=rect(x+(i-1)*spacing,selected?243:253,3,selected?34:15,selected?red:i<rank?blue:muted);
+        grow(tick,selected?"p95-rank":"wall-rank",2250+i*7,0,"Y",170);
+      }
+      shift(result("Sorted total #"+rank+" → p95 = 599 ms",red),"select-p95",0,-14,2880);
       return "Discard all pair scores at timeout. These are 80 repeated timings and 60 answerable events.";
     }
     text(260,32,"V8 · correct answers / 4",muted);
@@ -549,13 +594,15 @@ function illustrate(slide,step,animated) {
       const y=95+74*i;
       text(13,y+8,label,ink,20,root,"start");
       for(let k=0;k<4;k++){
-        const cell=rect(167+k*63,y-21,54,42,k<2+i?green:paper,0,line);
-        if(k<2+i)grow(cell,"correct-"+i,i*430+k*85,0,"Y",390);
+        const correct=i ? k!==1 : k<2;
+        const cell=rect(167+k*63,y-21,54,42,correct?green:paper,0,line);
+        if(correct)grow(cell,"correct-"+i,i*430+k*85,0,"Y",390);
       }
       text(464,y+9,(2+i)+"/4",ink,24);
     }
-    trace(path("M165 215H411",red,2.5),"veto",1020);
-    shift(text(260,260,"+1 unsupported date",red,22),"flag-date",0,-25,1060);
+    trace(path("M235 151l43 36m0 -36l-43 36",red,3),"veto",1020);
+    send("rollback",[[257,145],[257,119]],red,1370);
+    shift(text(260,260,"Shadow · +1 unsupported date",red,22),"flag-date",0,-25,1060);
     shift(result("Reject challenger · keep control",red),"reject",0,-18,1390);
     return "A higher aggregate score fails the unsupported-claim gate.";
   }
@@ -580,11 +627,16 @@ function illustrate(slide,step,animated) {
       });
       trace(path("M15 240H"+(j?304:505),blue,2.5),j?"probe-a":"scan-scope",0,800);
       shift(text(260,277,scored.length+" / 5 scored · "+overlap+" / 2 overlap",j?red:green),"compare-top-two",0,24,scored.length*155);
-      result(j?"A + B → 5 scores · 2 / 2 overlap":"Exact top 2 = {41, 42}");
+      if(j){
+        shift(result("A + B → 5 scores · 2 / 2 overlap"),"expand-probe",0,-14,1220);
+        trace(path("M315 240H505",green,2.5),"probe-b",800,420);
+      }else{
+        shift(result("Exact top 2 = {41, 42}"),"exact-result",0,-14,980);
+      }
       return "V11 bucket membership. Synthetic neighbor IDs for the quantity query. "+(j?"A misses 42. Both probes restore the reference.":"Compare all five to establish the reference.");
     }
     if(j===2){
-      boundary(303,43,208,233,"Service boundary");
+      boundary(303,43,208,219,"Service boundary");
       store(106,103,"PostgreSQL","receipt r2",183);
       box(407,103,"Vector index","still r1",171,red);
       wire("replay-edit",[[198,90],[321,90]],"edit r2",259,77);
@@ -593,14 +645,18 @@ function illustrate(slide,step,animated) {
       box(106,239,"reject r1","",181,red);
       trace(path("M406 142V214",red,2),"measure-lag",700);
       shift(text(406,246,"wait for r2",red),"reject-stale-index",0,-20,1150);
-      result("lag = searchable(r2) − commit(r2)");
+      send("rollback-build",[[106,260],[106,288],[250,288]],green,1480);
+      shift(text(369,294,"pin exact · keep r2",green),"pin-exact",-30,0,1810);
+      shift(result("Stale → exact r2 or manual review",red),"fallback",0,-16,2150);
       return "Recheck returned IDs in PostgreSQL. Wait for r2 or route to the source page.";
     }
-    sequence(["Reviewer","API","Index"],[
-      ["check-0",0,1,"edit → r2"],["check-1",1,2,"query C7"],
-      ["check-2",2,1,"B@r1",red],["decision",1,0,"block stale",red]
-    ],"Stop rollout → manual review",red);
-    return "Replay during an update. Compare exact neighbors and latency. Never roll back current facts to satisfy an old citation.";
+    compare("At fixed load · example p95 limits (ms)",[
+      ["keep-scan","Exact 65 ≤ 80","search budget","Keep SQL scan","check support",green],
+      ["try-ann","Exact 110 > 80","local ANN 60","Test local ANN","require parity",blue],
+      ["try-service","Writes 30 → 90","limit 50 · ANN on","Trial isolation","measure lag",blue]
+    ],"No measured breach → keep exact");
+
+    return "Test alternatives at the same load. Require support parity and safe fallback to manual review. Never roll back current facts to satisfy an old citation.";
   }
 
   root.replaceChildren();
