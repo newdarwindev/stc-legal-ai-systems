@@ -22,6 +22,7 @@
     <a href="#evidence"><span>04</span> Evidence</a>
     <a href="#budgets"><span>05</span> Budgets</a>
     <a href="#eval"><span>06</span> Evaluation</a>
+    <a href="#tooling"><span>↳</span> Tool versions</a>
   </nav>
   <article>
     <div class="kicker">ML system design &nbsp; / &nbsp; Document Q&amp;A</div>
@@ -33,7 +34,7 @@
 
       <h3><a href="final.html#topology/1">Start with the reported components</a></h3>
       <p>Yesterday’s answer should still open the sentence that justified it. Once the edit is searchable, new questions should see the correction. The editor can wait for indexing if we can tell them what happened to their upload. Those assumptions give me two paths to design, each with its own clock.</p>
-      <p>The owner reported an API and Celery running on EC2 under Docker Compose, plus S3, PostgreSQL, Redis, a model API and semantic search. That inventory leaves placement and search implementation open. <strong>The manual, architecture, recovery contract, scale and evaluation below are illustrative.</strong> I’m proposing a design for 2022–23.</p>
+      <p>The owner reported an API and Celery running on EC2 under Docker Compose, plus S3, PostgreSQL, Redis, a model API and semantic search. PaddleOCR and a GPT-3-family model were also reported. That inventory leaves placement, deployment versions and the vector backend unverified. The versions named here are reproducible period references, not a reconstruction of the production lockfile. <strong>The manual, architecture, recovery contract, scale and evaluation below are illustrative.</strong> I’m proposing a design for 2022–23.</p>
 
       <h3><a href="final.html#topology/2">Span two zones with one public ALB</a></h3>
       <p>I’d put an internet-facing Application Load Balancer in public subnets in two availability zones (AZs). It takes HTTPS and sends requests to healthy stateless API replicas on private EC2. The API security group admits traffic on that listener only from the ALB. Scope each workload’s role to the objects and operations it needs.</p>
@@ -122,6 +123,8 @@
       <div class="kicker">04 &nbsp; Evidence</div>
       <h2>When does the timer start in live mode?</h2>
 
+      <p>On the late-2022 reference path, <a href="https://pypi.org/project/paddleocr/2.6.0.1/">PaddleOCR 2.6.0.1</a> yields ordered text blocks. I’d cut first at page and section boundaries, then use <a href="https://github.com/explosion/spaCy/releases/tag/v3.4.4">spaCy 3.4.4</a> with its rule-based <code>Sentencizer</code> to group complete sentences within each section. The section heading travels with the passage. Store <code>rev_id, page, span_id, start, end, chunker_version</code> so a citation points back to the original text. For weak OCR punctuation, fall back to block boundaries and verify quoted offsets; never splice two modes together to fill a size target.</p>
+
       <h3><a href="final.html#evidence/1">Publish one complete revision</a></h3>
       <p>Page 8 may finish before page 9. Keep v1 active. When every passage of v2 is searchable, lock <code>d4</code> and check <code>latest_rev_id=v2</code> before switching <code>active_rev_id</code> from v1 to v2 in one commit. Failure leaves v1 visible. Compare receipt-to-publication delay for edits and imports.</p>
       <p>For question <code>q8</code>, authorize the collection and pin <code>rev_id=v2</code> and <code>access_version=7</code> in one consistent read. Keep that snapshot inside the query service. This avoids copying access lists into prompts and requires a fresh permission check before returning the answer.</p>
@@ -140,8 +143,9 @@
       <p>Suppose L8 is among ten candidates but ranks sixth and we keep five. Generation never sees it. If L8 ranks first but the prompt drops “Live mode,” the packer lost the distinction. If both labeled lines reach the model and it picks D8, examine the draft and its instructions. I’d test a comparison only for a conflict that survives packing.</p>
 
       <h3><a href="final.html#evidence/3">Test the simplest search first</a></h3>
-      <p>Start with exact lexical retrieval in Postgres, filtering by collection and authorized revision before ranking. On labeled cases measure how often the required span appears in the first ten, survives the top five and reaches the prompt with its heading. For a single gold span the first measure is recall@10.</p>
-      <p>If “what triggers the countdown?” misses L8, compare hybrid lexical and semantic retrieval on paraphrases. For low-ranked hits, try a reranker. For clipped headings, attach the section title or widen the passage window. Change one thing at a time. Compare recall, added latency and input tokens. Bigger windows can crowd out a second required passage.</p>
+      <p>Start with the built-in full-text search in <a href="https://www.postgresql.org/docs/release/14.6/">PostgreSQL 14.6</a>, filtering by collection and authorized revision before ranking. On labeled cases measure how often the required span appears in the first ten, survives the top five and reaches the prompt with its heading. For a single gold span the first measure is recall@10.</p>
+      <p>If “what triggers the countdown?” misses L8, compare hybrid retrieval with <a href="https://github.com/huggingface/sentence-transformers/releases/tag/v2.2.2">sentence-transformers 2.2.2</a> and the 384-dimensional <a href="https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2/tree/b8ef00830037f9868450f778081ea683e900fe39">paraphrase-multilingual-MiniLM-L12-v2</a> (June 2022 revision <code>b8ef008</code>). I’d keep exact cosine search in self-managed <a href="https://github.com/pgvector/pgvector/blob/v0.3.2/README.md">pgvector 0.3.2</a> as the baseline, testing IVFFlat only if filtered exact search exceeds budget. Compare eligible recall and latency against exact results before using an approximate index. Measure the English and Ukrainian slices separately; multilingual support is not a quality result.</p>
+      <p>Late December added <a href="https://openai.com/index/new-and-improved-embedding-model/">text-embedding-ada-002</a> (1,536 dimensions). That exceeds the stock 1,024-dimension limit in <a href="https://github.com/pgvector/pgvector/blob/v0.3.2/src/vector.h">pgvector 0.3.2</a>. I’d test Ada separately in <a href="https://github.com/facebookresearch/faiss/blob/v1.7.3/CHANGELOG.md">Faiss 1.7.3</a> using a scoped exact <code>IndexFlatIP</code> on normalized vectors. Faiss is an index library, not a database; Postgres still owns permissions, revisions and the span map. Don’t mix vectors from different encoders or silently truncate them. If ranking, not candidate coverage, is the issue, use <a href="https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2/tree/b2cfda50a1a9fc7919e7444afbb52610d268af92">ms-marco-MiniLM-L6-v2</a> (2021 revision <code>b2cfda5</code>) as an English-only reranking probe and measure its p95 cost. Run Ukrainian validation before proposing any multilingual reranker. If packing is at fault, put the heading back before adding a model call.</p>
 
       <h3><a href="final.html#evidence/4">Open the cited sentence</a></h3>
       <p>Resolve returned IDs against the supplied evidence only. Match page, offsets, mode and exact quote. If access version 7 changed, reauthorize. Deny revoked access. Store the citation <code>{"rev_id":"v2","page":8,"span_id":"L8"}</code>. Recheck permission on open and resolve the same span without shipping the scan. Withhold broken or unsupported claims. A provider timeout is an error.</p>
@@ -168,6 +172,8 @@
       </table>
       <p>Those are allowances. Adding stage p95s would mix different requests. Measure elapsed time for every request and compute the end-to-end percentile directly. For example, synthetic B request <code>q8</code> records <code>lat_ms=3900</code> and <code>citation_ok=true</code>. Omit the prompt. That single duration says nothing about the tail. Count timeouts separately. If conflicts alone miss, look at those slow traces. Test extra slots within quota if waiting explains the miss. If generation dominates, narrow the comparison rule.</p>
 
+      <p>For generation, the December 2022 reference uses the OpenAI Completions endpoint with <a href="https://github.com/openai/openai-cookbook/blob/ae45a48de36beb050f9ea279552e0a0492ce795f/examples/Question_answering_using_embeddings.ipynb"><code>text-davinci-002</code></a>; request structured text and validate it in the application, rather than relying on later tool calling or JSON mode. GPT-3.5 Turbo arrived on the API in March 2023 and GPT-4 followed that month. The reported 2023 split fits that timeline: routine jobs to GPT-3.5 Turbo, harder jobs to GPT-4, and both charged to the case. <code>gpt-3.5-turbo-0301</code> and <code>gpt-4-0314</code> are period snapshot examples, not confirmed project deployments. The 2,000-token allowance below is an application limit across attempts, not the model’s context window.</p>
+
       <h3><a href="final.html#budgets/2">Charge every attempt to the question</a></h3>
       <p>Reserve the prompt and maximum output before each attempt. Charge actual input and output, including retries, to one <strong>2,000-token question limit</strong>. For <code>q8</code>, attempt 1 uses 1,000 input and 200 output tokens. Attempt 2 adds 500 input and 100 output, bringing the total to 1,800. Keep the remaining 200 unspent. Extraction runs on a separate per-minute allowance.</p>
       <p>Only ask for a comparison when both passages survived and their applicability remains unclear. Require a slot and a time estimate that leaves room for verification. Two sequential calls at a two-second mean would consume the whole target before search and citation checks. If we can’t resolve the conflict safely, abstain.</p>
@@ -189,8 +195,10 @@
       <p>Would the second call help readers enough to justify its cost? A drafts once. B adds at most one comparison under the same limits. Split by case before tuning. Keep related manuals, revisions and paraphrases together so the holdout can’t leak into prompt choices.</p>
       <p>For each pair freeze the question, access scope, published snapshot, ranked passages, packed context and arrival time. Replay the same load separately. Include clean text, noisy scans, conflicting headings and unanswerable questions like the missing clock time. In a separate diagnostic, remove L8 and then restore it. A system relying on the demo line should fail that test.</p>
 
+      <p>The 2022 harness can be plain <a href="https://pypi.org/project/pytest/7.2.0/">pytest 7.2.0</a> over frozen JSONL cases and <a href="https://pypi.org/project/ir-measures/0.3.1/">ir-measures 0.3.1</a> over passage judgments and ranked runs. Track recall@10 for coverage and nDCG@10 for rank quality. Separately count how often gold evidence survives the packer. That keeps an irrelevant but verbatim citation from masquerading as a retrieval success end to end.</p>
+
       <h3><a href="final.html#eval/2">Check the quote, then the claim</a></h3>
-      <p>First verify each ID and exact quote mechanically. Then hide the variant and ask human reviewers whether each claim follows from the quoted span, which required facts are missing and whether abstention was warranted. An exact D8 quote for live mode fails support. If we use an LLM grader, calibrate it by slice against human labels and send disagreements to people for adjudication.</p>
+      <p>First verify each ID and exact quote mechanically. Then hide the variant and ask human reviewers whether each claim follows from the quoted span, which required facts are missing and whether abstention was warranted. An exact D8 quote for live mode fails support. Blind human labels are the 2022 answer-quality reference. For a separate 2023 extension, an OpenAI Evals-style runner or a pinned GPT-4 judge can flag suspect claims, but I’d calibrate it against human labels by slice, inspect disagreement and give humans the final call. None of those grader choices is a reported production fact.</p>
 
       <h3><a href="final.html#eval/3">Hold B despite four more supported answers</a></h3>
       <p><strong>Synthetic decision example.</strong> Require fewer false refusals without regressions in other slices, no unsafe answers or lost accepted jobs, at most 2,000 tokens per question and p95 at or below four seconds in every slice. Set operating limits for errors, queue age and spend before a live test.</p>
@@ -210,6 +218,23 @@
       </table>
       <p>Sum both token counters across attempts. Assume no errors, 100 drafts at 1,200 tokens including refusals, and 20 extra checks at 600 each for B. B recovers four conflict answers and loses none. Tokens per supported answer rise from about 1,622 to 1,692. The overall p95 passes, but the affected slice misses by 300 ms. Keep A. With just 20 conflicts, inspect the slow pairs and repeat on a larger fresh holdout before drawing a conclusion about the tail.</p>
       <p>Only after the gates pass would I shadow under isolated quota without user output or publication writes, then canary a small cohort. Halt on a breach, especially an unsafe answer or lost job. Restore the known answer configuration, reconcile receipts and keep all accepted work, file versions, committed results and published pointers. The editor’s correction survives the rollback.</p>
+    </section>
+    <section id="tooling">
+      <div class="kicker">Appendix &nbsp; / &nbsp; Version evidence</div>
+      <h2>Which stack was available by December 2022?</h2>
+      <p><strong>Owner-reported:</strong> EC2, Docker Compose, S3, PostgreSQL, Redis/Celery, PaddleOCR, GPT-family generation and semantic search. GPT-3.5 and GPT-4 routing with per-case token accounting was reported for 2023. The exact installed versions, model snapshot IDs, vector backend and eval library are not established.</p>
+      <dl class="version-ledger">
+        <dt>December 2022 cloud and workers</dt>
+        <dd><a href="https://github.com/docker/compose/releases/tag/v2.14.2">Docker Compose 2.14.2</a> on EC2, <a href="https://pypi.org/project/celery/5.2.7/">Celery 5.2.7</a>, <a href="https://github.com/redis/redis/releases/tag/7.0.5">Redis 7.0.5</a>, <a href="https://www.postgresql.org/docs/release/14.6/">PostgreSQL 14.6</a>. S3, EC2 and ALB are services, not SDK pins. The diagram shows proposed placement, not an installed topology.</dd>
+        <dt>December 2022 ingestion and generation</dt>
+        <dd><a href="https://pypi.org/project/paddleocr/2.6.0.1/">PaddleOCR 2.6.0.1</a>, <a href="https://github.com/explosion/spaCy/releases/tag/v3.4.4">spaCy 3.4.4</a> and the <a href="https://spacy.io/api/sentencizer">Sentencizer</a>, plus <a href="https://github.com/openai/openai-cookbook/blob/ae45a48de36beb050f9ea279552e0a0492ce795f/techniques_to_improve_reliability.md"><code>text-davinci-002</code></a> for Completions. These tools were available by year end; the split and output contracts here are proposed.</dd>
+        <dt>December 2022 vector search</dt>
+        <dd>384-D multilingual MiniLM with sentence-transformers 2.2.2 and self-managed Postgres/pgvector 0.3.2; or late-December 1,536-D Ada with Faiss 1.7.3. Treat them as compatible pairs, not interchangeable components. <a href="https://aws.amazon.com/about-aws/whats-new/2023/10/amazon-rds-postgresql-pgvector-hnsw-indexing/">Managed RDS HNSW support is a 2023 option</a>, not part of the 2022 topology. Historical production vector storage is unknown.</dd>
+        <dt>December 2022 evaluation</dt>
+        <dd>pytest 7.2.0 and ir-measures 0.3.1, with separately versioned JSONL cases and blind human judgments. Mechanical checks verify exact evidence references; humans decide support, completeness and warranted abstention. All shown evaluation counts and limits are synthetic.</dd>
+        <dt>March 2023 model and judge options</dt>
+        <dd><a href="https://openai.com/index/introducing-chatgpt-and-whisper-apis/">GPT-3.5 Turbo API</a> and <a href="https://openai.com/index/gpt-4-research/">GPT-4 and OpenAI Evals</a>; <a href="https://openai.com/index/function-calling-and-other-api-updates/">March snapshots</a> are historical examples, not targets for new API calls. Judge-assisted review is a separate retrospective option, not a 2022 dependency.</dd>
+      </dl>
     </section>
   </article>
 </main>

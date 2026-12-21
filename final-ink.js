@@ -168,7 +168,7 @@ function createFinalInk() {
   left(338,356,"Searchable v2 → publish → pin",16,blue,680);
   mark(338,361,233);
   cue(12,"trace",[474,403]);
-  left(338,381,"Retrieve → rank → pack → draft",16,ink,660);
+  left(338,381,"spaCy 3.4.4 · keep the heading",16,ink,660);
   left(338,403,"L8   Live",16,blue,710);
   left(444,403,"On the first click",16,ink,630);
   left(338,425,"D8   Demo",16,slate,670);
@@ -176,7 +176,7 @@ function createFinalInk() {
   mark(444,408,125);
   cue(13,"diagnose",[474,456]);
   line("M338 436h272",rule,1.3);
-  left(338,455,"Filtered exact search · recall@10",16,blue,660);
+  left(338,455,"Postgres FTS → pgvector 0.3.2",16,blue,660);
   left(338,475,"Missing? Check rank, then context",15,slate,610);
   mark(338,460,245);
   cue(14,"verify",[474,501]);
