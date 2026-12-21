@@ -12,14 +12,13 @@ const original = fs.readFileSync(new URL(article), "utf8")
   .replace(/    <figure class="example"[^]*?    <\/figure>\n\n/g, "")
   .replace('  <script defer src="retrospective.js"></script>\n', "");
 assert.equal(require("node:crypto").createHash("sha256").update(original).digest("hex"),
-  "459d4a09b56ae83b59d0dfbc727599749e4e5c3cfb98baff3391680559b00b40", "original article HTML");
+  "35d1025e91dbad0a3146499bb519e0e9cb8a04646707bfc46324eedc4f543d16", "approved cloud-focused article HTML");
 
 // Look for evidence in the drawing itself at each step, independently of its caption.
 const sequences = {
-  layout: ["B recorded it.", "OCR reading order", "B’s role?"],
+  cloud: ["Original", "Work", "Record"],
   pages: ["Too long", "Queued", "Pending"],
   retry: ["Resume B", "after commit", "Retry skips B", "Compare marks"],
-  search: ["All documents", "All documents", "Statements first"],
   context: ["Missing", "Cut for space", "Displaced"],
   review: ["Gave", "Recorded", "Ready to draft", "B recorded the statement."],
   revision: ["Draft pending", "Unsupported", "Trace old role", "Recheck draft"],
@@ -113,10 +112,6 @@ async function checkMotion(page) {
           assert.equal(await previous.isDisabled(), index === 0);
           assert.equal(await next.isDisabled(), index === frames.length - 1);
           if (key === "review") assert.equal(view.text.some(t => t.includes("locked")), index < 2);
-          if (key === "search") {
-            assert.equal(view.order, index === 2);
-            assert.equal(view.arrows, index === 1 ? 1 : 0);
-          }
           if (key === "context") assert.equal(view.window < .3, index === 2);
         };
         await check(0);
@@ -250,7 +245,7 @@ async function checkMotion(page) {
     await checkMotion(page);
     assert.deepEqual(errors, []);
     console.log("PASS retrospective ·", words, "body words · keyboard entry and return, offline without JS,",
-      widths.join("/"), "px, local links, A4 and Letter, nine figures, playback, packing lever and reduced motion");
+      widths.join("/"), "px, local links, A4 and Letter, eight figures, playback, packing lever and reduced motion");
   } finally {
     await browser.close();
   }

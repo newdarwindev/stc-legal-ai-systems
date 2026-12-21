@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="author" content="Stefan Novak">
-  <title>From 10,000 pages of evidence to a working draft · STC Legal AI</title>
+  <title>Building a cloud application for 10,000-page cases · STC Legal AI</title>
   <link rel="stylesheet" href="retrospective.css">
   <script defer src="retrospective.js"></script>
 </head>
@@ -12,74 +12,69 @@
 <main>
   <article>
     <header>
-      <h1>From 10,000 pages of evidence to a working draft</h1>
-      <p class="deck">At STC Legal AI, a spreadsheet gave lawyers a way to catch errors that fluent prose could hide.</p>
+      <h1>Building a cloud application for 10,000-page cases</h1>
+      <p class="deck">How I separated the web request from hours of work, made unfinished jobs visible, and kept generated documents tied to reviewed facts.</p>
       <p class="byline">Stefan Novak · STC Legal AI · 2022–23</p>
     </header>
 
-    <p>The software could spell a name perfectly and still put that person on the wrong side of a conversation. I saw it assign people the wrong roles in criminal case files at STC Legal AI.</p>
+    <p>A case did not arrive as a neat set of records. It arrived as PDFs and photographs, sometimes more than 10,000 pages. A lawyer wanted to know whether the new files had been received, what work was still pending, and whether a draft could be used. The software had to answer those questions even while it was still reading the case.</p>
 
-    <p>Take a hypothetical statement. One person gives it, another records it and a third is mentioned in it. All three names belong in a search for people in that document. Only one belongs at the beginning of a sentence that ends with “gave a statement.”</p>
+    <p>As the sole engineer, I had to build for two very different clocks. Several hours for a hundred-page batch was acceptable to the lawyers; that was their tolerance, not an observed service target. Opening an existing chronology or confirming a submission was a different kind of request. If both kinds of work depended on the same process completing, a slow page could make the whole application feel unavailable.</p>
 
-    <p>I was the sole engineer on the project. The lawyers I built it for worked through Ukrainian case files that could run to more than 10,000 pages. They needed to establish who did what and when, put events in order and use that account to prepare documents. A mistake about a participant could make a perfectly orderly chronology an account of the wrong person’s actions.</p>
+    <p>The case material makes the failure costly, but the architecture problem is familiar: how do you accept a long job, let the user leave, and still know exactly what happened when they come back?</p>
 
-    <p>In a spreadsheet of facts, a lawyer could look at a name and a role separately. In a paragraph, the same two pieces of information were already bound together by a verb. The engineering problem was how to get from thousands of scanned pages to those two adjacent cells without losing what connected them.</p>
+    <h2>Decide what must survive the machine</h2>
 
-    <h2>What the page held together</h2>
+    <p>I ran the application on AWS EC2 with Docker Compose. Original files lived in S3. Redis and Celery carried background work, and PostgreSQL held structured facts. For a small team, Compose gave me a way to run different processes without maintaining a cluster. What mattered more was drawing the boundary between those processes and the state they depended on.</p>
 
-    <p>The files arrived as PDFs and photographs. Some were poor copies. Printed Ukrainian text shared the page with handwritten marks, stamps, signatures and tables. Even a clean transcription of the words in a table can be hard to read once the columns have disappeared. Which heading went with which name?</p>
+    <p>The roles are easier to see than their exact historical wiring. S3 holds the bytes; PostgreSQL holds records the application can query and correct; the broker tells a worker that something needs doing. The broker is not the place I would look to prove that a page made it into the final result. Nor should replacing an application container mean the user has to find and upload the original again.</p>
 
-    <p>I split the material by document and processed it page by page, using OpenCV to prepare the images and PaddleOCR for optical character recognition. The OCR made mistakes in names and dates. I also had to contend with duplicates and pages out of order, problems that could change the meaning of text that had come through intact.</p>
-
-    <figure class="example" data-example="layout" aria-labelledby="layout-title">
-      <svg viewBox="0 0 316 156" role="img" aria-label="A, B and C stand for names in the columns Gave, Recorded and Mentioned.">
-        <path class="paper" d="M9 8H290L307 25V150H9Z"/>
-        <path class="rule" d="M290 8V25H307M9 39H307"/>
-        <text class="script" x="23" y="30">Statement</text>
-        <path class="rule" d="M119 24H177M186 24H232"/>
-        <g data-at="1 2">
-          <path class="rule" d="M103 39V110M207 39V110M9 73H307M9 110H307"/>
-          <rect class="wash" x="104" y="40" width="102" height="69"/>
-          <path class="trace" pathLength="1" d="M155 65V82"/>
-        </g>
+    <figure class="example" data-example="cloud" aria-labelledby="cloud-title">
+      <svg viewBox="0 0 316 156" role="img" aria-label="Reported components: EC2 and Compose run the API and Celery workers, S3 holds original bytes, Redis carries queued work, and PostgreSQL holds records. The arrows show an illustrative division of responsibilities.">
+        <rect class="paper" x="75" y="10" width="166" height="96" rx="5"/>
         <g class="center">
-          <text x="56" y="61">Gave</text><text x="155" y="61">Recorded</text><text x="256" y="61">Mentioned</text>
-          <g class="names">
-            <text class="a" x="56" y="100">A</text><text class="b" x="155" y="100">B</text><text class="c" x="256" y="100">C</text>
+          <text class="small" x="158" y="31">EC2 / Docker Compose</text>
+          <rect class="field" x="87" y="48" width="64" height="36" rx="4"/>
+          <text x="119" y="70">API</text>
+          <rect class="field" x="161" y="48" width="67" height="36" rx="4"/>
+          <text x="194" y="70">Celery</text>
+          <rect class="paper" x="4" y="108" width="90" height="37" rx="4"/>
+          <text x="49" y="131">S3</text>
+          <rect class="paper" x="112" y="108" width="92" height="37" rx="4"/>
+          <text x="158" y="131">Redis</text>
+          <rect class="paper" x="220" y="108" width="92" height="37" rx="4"/>
+          <text x="266" y="131">PostgreSQL</text>
+          <g data-at="1 s">
+            <path class="trace" pathLength="1" d="M119 85V97H49V106l-3 -4m3 4l3 -4"/>
+            <text class="small green" x="43" y="89">Original</text>
           </g>
-          <g data-at="1"><text class="green" x="155" y="135">B recorded it.</text></g>
-          <g data-at="2">
-            <path class="command" d="M24 68H288M24 105H288"/>
-            <path class="tip" d="M288 68l-5 -4m5 4l-5 4M288 105l-5 -4m5 4l-5 4"/>
-            <text class="blue" x="155" y="135">OCR reading order</text>
+          <g data-at="2 s">
+            <path class="trace" pathLength="1" d="M158 106V95H194V85l-3 4m3 -4l3 4"/>
+            <text class="small blue" x="136" y="99">Work</text>
           </g>
           <g data-at="3 s">
-            <path class="warning" pathLength="1" d="M54 106q10 -4 20 -1M64 109v9"/>
-            <text class="amber" x="64" y="136">B’s role?</text>
+            <path class="trace" pathLength="1" d="M228 66H266V106l-3 -4m3 4l3 -4"/>
+            <text class="small green" x="273" y="90">Record</text>
           </g>
         </g>
       </svg>
       <figcaption>
-        <span class="credit">Fig. 01 · Hypothetical example</span>
-        <strong id="layout-title">Whose statement?</strong>
-        <span class="summary">OCR can preserve all three names. Without the columns, nothing ties B to “Recorded.”</span>
+        <span class="credit">Fig. 01 · Reported components · Reconstructed flow</span>
+        <strong id="cloud-title">Where state lives</strong>
+        <span class="summary">Originals, queued work and application records serve different purposes. Replacing a process is different from recovering its state.</span>
         <ol hidden>
-          <li>On the page, B sits directly under “Recorded.” A gave the statement.</li>
-          <li>Read across the headings first and the names second. Every letter survives.</li>
-          <li>Without the columns, the transcript no longer says which role belongs to B.</li>
+          <li>S3 holds the Original bytes. Keep those files independent of the process that accepted them.</li>
+          <li>Redis signals available Work to a Celery worker. A queued message is not a completion receipt.</li>
+          <li>PostgreSQL holds the Record that the application can query. The arrows are illustrative, not a recovered deployment diagram.</li>
         </ol>
       </figcaption>
     </figure>
 
-    <p>A page break is an awkward place to divide up a record. A heading can govern several pages, and a signature at the end can help explain the text that precedes it. Yet the page was small enough to process on its own and familiar enough for a lawyer to find in the original. Keeping the document as a larger unit gave those individual pages a place in a sequence.</p>
+    <p>In a reconstruction, I’d give each submission an identity and persist the job before returning it to the caller. A retry with the same identity would recover the existing job rather than create another. An upload that made it to S3 but never got a database record would be a distinct case to reconcile. Neither the API response nor the appearance of a message on a queue would be my proof that processing had finished.</p>
 
-    <p>I used the GPT-3 family early in the project. Looking back at what was practical in 2022, even a clean, correctly ordered transcript would have left a considerable problem. A fraction of a large case could fill the model’s context window, the space shared by the input and the answer. And every time the model read the same material again, there was a cost. The application needed to keep what it had already worked out.</p>
+    <h2>Give long work its own failure boundary</h2>
 
-    <h2>Hours of work between requests</h2>
-
-    <p>Several hours was an acceptable wait for a batch of a hundred pages. That estimate came from what the lawyers could tolerate. It says nothing about measured performance, and certainly no one should have to keep a browser tab open that long.</p>
-
-    <p>I ran the application on AWS EC2 with Docker Compose. The original files lived in S3. Redis and Celery let workers take on the page processing in the background, and I stored structured facts in PostgreSQL. A lawyer’s time at the computer and the time it took to read a case could run on different schedules.</p>
+    <p>I processed documents page by page. That decision let workers handle smaller units and gave the system a way to make progress without waiting for every part of the case. But a worker’s completion order is not document order. If page 43 finishes before page 42, the application needs to preserve both facts: one result is ready and the other page is still missing.</p>
 
     <figure class="example" data-example="pages" aria-labelledby="pages-title">
       <svg viewBox="0 0 316 156" role="img" aria-label="Three pages share one document. Individual page jobs can finish out of order.">
@@ -139,11 +134,9 @@
       </figcaption>
     </figure>
 
-    <p>Suppose work stops halfway through a document. What can the lawyer safely infer from a gap in the chronology? Perhaps the file says nothing about the intervening weeks. Perhaps the software never read the pages that covered them. A queue can be empty in either situation.</p>
+    <p>The exact historical recovery protocol is uncertain. Here is how I would design it now. Give each page operation a stable identity tied to the input revision. Commit the result and its completion state together in PostgreSQL. If a worker disappears before that transaction, the unfinished work can be queued again. If it disappears after the transaction but before acknowledging the message, the next worker can see the completed record. A unique result key prevents a second committed result, not necessarily a second attempt or a second bill.</p>
 
-    <p>The precise recovery steps are uncertain. In one reconstruction, PostgreSQL keeps a durable record of the pages expected for each version of a document. Each background job refers to one of those pages. A worker saves its result and marks the page complete in the same transaction. If it stops just after that write, another worker can pick up the same job, see the result and leave it alone. If it stops earlier, the page still shows as unfinished and can be queued again. The lawyer could see which pages were missing, even if the last page finished first.</p>
-
-    <p>That would keep a retried job from adding a second result. It would do little about a duplicate already in the file. Two scans might be copies of the same statement, and a mark on one copy might matter. A reviewer needs to know where both came from before deciding what to count once.</p>
+    <p>Duplicate scans are a different problem from duplicate delivery. A repeated job may be safe to skip. Two scans that look alike can have different markings and should not quietly become one source. OpenCV and PaddleOCR helped turn pages into something the application could process, but the original still mattered whenever a transcription lost context.</p>
 
     <figure class="example" data-example="retry" aria-labelledby="retry-title">
       <svg viewBox="0 0 316 156" role="img" aria-label="A loop returns to one saved row. Separate scans have distinct source labels and one carries a mark.">
@@ -198,50 +191,101 @@
       </figcaption>
     </figure>
 
-    <h2>Finding the passage that matters</h2>
+    <h2>Scale the bottleneck you actually have</h2>
 
-    <p>Repetition also complicates search. A name can recur in document after document precisely because people keep referring to an earlier statement. Summarize every mention and the repetition alone can give a secondhand account a great deal of weight.</p>
+    <p>The production system was in daily use by 6–15 lawyers by the end of 2023. The user count was small; the workload was not. A single new case could create many jobs, and one page might contribute to several outputs. That’s why I’d start a scaling discussion with pages per case, the age of the oldest job, and completed work per minute, rather than concurrent logins alone.</p>
 
-    <p>I used a hierarchy of summaries, from individual documents up to the case as a whole, alongside semantic search. A lawyer could start with the broad outline and read further into the parts that mattered. Search could bring together passages about the same event even when the wording differed. Both ways of reading a file save space by leaving things out.</p>
+    <p>The first question is whether the application is slow to accept work or the workers are slow to finish it. If uploads and lookups are responsive but pending work is growing, an extra web server won’t drain the queue. I’d separate the time a job waits for a worker from the time it spends processing, then compare both with database waits and provider throttling. A CPU-bound recognition stage, a database bottleneck, and a provider returning 429 call for three different responses.</p>
 
-    <figure class="example" data-example="search" aria-labelledby="search-title">
-      <svg viewBox="0 0 316 156" role="img" aria-label="Search results for B reorder to put the original statement above references to it.">
-        <circle class="rule" cx="16" cy="13" r="7"/><path class="rule" d="M21 18l6 6"/>
-        <text x="36" y="19">Find B</text>
-        <text class="blue end" data-at="1 2" x="304" y="19">All documents</text>
-        <text class="green end" data-at="3 s" x="304" y="19">Statements first</text>
-        <g data-at="2">
-          <path class="trace" pathLength="1" d="M263 47Q307 47 307 89T264 127l7 -6m-7 6l7 5M263 87Q287 87 287 119"/>
+    <p>I encountered rate and cost constraints. In 2023 I routed routine work to GPT-3.5 and more complex work to GPT-4, and tracked tokens by case. In a rebuild I’d add bounded retries and a per-case concurrency limit so a large upload could not crowd out the next user. A capped retry rate gives a throttled provider time to recover. Adding workers before checking the limit can do the opposite.</p>
+
+    <figure class="example" data-example="quota" aria-labelledby="quota-title">
+      <svg viewBox="0 0 316 156" role="img" aria-label="A rate limit delays a request. Routine and complex requests take different model paths, and both contribute to one case total.">
+        <g data-at="1 2">
+          <text x="6" y="21">Workers</text><text class="end" x="307" y="21">Provider quota</text>
+          <path class="command" d="M8 43H192M8 68H192"/>
+          <path class="tip" d="M192 43l-6 -5m6 5l-6 5M192 68l-6 -5m6 5l-6 5"/>
+          <path class="warning" pathLength="1" d="M199 31V80"/>
+          <text class="amber" x="214" y="60">429</text>
+          <g data-at="1"><text x="6" y="118">More workers, same limit</text></g>
+          <g data-at="2">
+            <path class="warning" pathLength="1" d="M9 105H127M9 99V111M127 99V111"/>
+            <path class="command" d="M134 105H297"/>
+            <path class="tip" d="M297 105l-7 -5m7 5l-7 5"/>
+            <text class="amber" x="46" y="134">Wait</text><text class="blue" x="194" y="134">Retry</text>
+          </g>
         </g>
-        <g class="passage mention">
-          <rect class="paper" x="9" y="31" width="252" height="33" rx="3"/>
-          <text class="small" x="20" y="53">Index</text>
-          <text x="133" y="53">B listed</text>
-        </g>
-        <g class="passage mention">
-          <rect class="paper" x="9" y="71" width="252" height="33" rx="3"/>
-          <text class="small" x="20" y="93">Later note</text>
-          <text x="133" y="93">Names B</text>
-        </g>
-        <g class="passage original">
-          <rect class="wash" x="9" y="111" width="252" height="33" rx="3"/>
-          <text class="green" x="20" y="133">Statement</text>
-          <text x="133" y="133">B recorded it</text>
+        <g data-at="3 4 s">
+          <text class="small" x="7" y="17">Work</text><text class="small" x="167" y="17">Model</text>
+          <text x="7" y="45">Routine</text><text x="7" y="81">Complex</text>
+          <path class="command" d="M82 40H155M82 76H155"/>
+          <path class="tip" d="M155 40l-6 -5m6 5l-6 5M155 76l-6 -5m6 5l-6 5"/>
+          <text class="blue" x="167" y="45">GPT-3.5</text><text class="blue" x="167" y="81">GPT-4</text>
+          <path class="rule" d="M7 101H231"/>
+          <text x="7" y="128">Case tokens</text>
+          <g data-at="4 s">
+            <path class="trace" pathLength="1" d="M236 40H276V76M236 76H276V123H202l6 -5m-6 5l6 5"/>
+            <text class="green" x="110" y="128">Both paths</text>
+          </g>
+          <text class="small" data-at="3" x="110" y="128">Count both paths</text>
         </g>
       </svg>
       <figcaption>
-        <span class="credit">Fig. 04 · Owner-reported search · Illustrative ordering</span>
-        <strong id="search-title">One statement, many echoes</strong>
-        <span class="summary">Two references to B point back to the same statement. Scoping the search to original statements brings the source to the top.</span>
+        <span class="credit">Fig. 04 · Owner-reported 2023 routing · Illustrative traffic</span>
+        <strong id="quota-title">A limit and a running total</strong>
+        <span class="summary">A 429 could prompt a wait before retry. In 2023, routine work went to GPT-3.5 and harder tasks to GPT-4. Both counted toward the case’s token use.</span>
         <ol hidden>
-          <li>This search for B ranks two later mentions above the original statement.</li>
-          <li>Follow the references. Both passages point back to the same source.</li>
-          <li>Look first in statements. The original rises above the mentions and gives B’s role.</li>
+          <li>Suppose the provider returns 429. Sending another worker to the same limit won’t clear it.</li>
+          <li>One option is to back off and retry later. The provider still sets the limit.</li>
+          <li>A separate choice in 2023 sent routine work to GPT-3.5 and harder tasks to GPT-4.</li>
+          <li>Add both paths to the case’s token count. The total alone can’t establish savings.</li>
         </ol>
       </figcaption>
     </figure>
 
-    <p>Go back to the three names. A summary can quite reasonably leave out who recorded the statement. A search for that person can turn up the right page, yet the excerpt that fits into the model’s remaining space might start just below the heading that explains the role. Widen every excerpt and fewer documents fit. One of the documents pushed out might be the one that calls the whole account into question.</p>
+    <p>The same reasoning applies to availability. I would first rehearse rebuilding the application and restoring its data, including checking which S3 objects the recovered database still references. I’d add independent API capacity or stronger database failover only once the workload or recovery requirements justified it. I can’t establish the original load-balancer, zone layout, or failover procedures. Those are design choices, not claims about what ran at STC.</p>
+
+    <h2>Keep outputs downstream of work people can review</h2>
+
+    <p>The cloud pipeline only bought us time if its outputs were useful. I stored facts separately from summaries and used semantic search to help lawyers find their way through a large case. I attached confidence to individual fields, and lawyers could correct and approve facts before the application generated a draft. The same reviewed work could feed JSON, a fact spreadsheet, a chronology, or a Word document rendered with Jinja2 and python-docx.</p>
+
+    <figure class="example" data-example="review" aria-labelledby="review-title">
+      <svg viewBox="0 0 316 156" role="img" aria-label="A spreadsheet compares B’s role with the source. The draft stays locked through correction and opens only after lawyer approval.">
+        <text class="script" x="10" y="21">“Recorded by B”</text>
+        <path class="trace" pathLength="1" d="M12 25q45 -3 102 0"/>
+        <rect class="paper" x="9" y="37" width="298" height="58"/>
+        <rect class="field" x="78" y="64" width="111" height="30"/>
+        <path class="rule" d="M9 63H307M77 37V95M190 37V95"/>
+        <text class="small" x="19" y="55">Name</text><text class="small" x="87" y="55">Role</text>
+        <text class="small" x="201" y="55">Model score</text>
+        <text x="20" y="85">B</text><text x="201" y="85">High</text>
+        <text data-at="1" class="amber" x="87" y="85">Gave</text>
+        <text data-at="2 3 4 s" class="green" x="87" y="85">Recorded</text>
+        <g data-at="1 2">
+          <path class="warning" pathLength="1" d="M135 96V117M120 117H150"/>
+          <text class="center amber" x="158" y="141">Draft locked · awaiting approval</text>
+        </g>
+        <g data-at="3 4 s">
+          <path class="trace" pathLength="1" d="M135 96V117h19l-5 -4m5 4l-5 4"/>
+          <text class="green" x="165" y="121">Lawyer approved</text>
+          <text data-at="3" x="9" y="146">Ready to draft</text>
+          <text data-at="4 s" class="script" x="9" y="146">“B recorded the statement.”</text>
+        </g>
+      </svg>
+      <figcaption>
+        <span class="credit">Fig. 05 · Owner-reported review · Illustrative field</span>
+        <strong id="review-title">Who can open the gate?</strong>
+        <span class="summary">Despite high confidence, the role is wrong. A lawyer changes “Gave” to “Recorded” and approves the field before the draft can use it.</span>
+        <ol hidden>
+          <li>The score is high. The source says B recorded the statement, but the field says B gave it.</li>
+          <li>The lawyer corrects the role. Generation still has to wait.</li>
+          <li>The lawyer approves the corrected field. Generation can now begin.</li>
+          <li>The draft takes its verb from the approved role.</li>
+        </ol>
+      </figcaption>
+    </figure>
+
+    <p>One example explains why I wouldn’t collapse that workflow into a long prompt. The software could transcribe a person’s name correctly and still assign the wrong role. Search might miss a table heading altogether, or it might find it and the input handed to the model might trim it away. Those are different failures. The first calls for changing what search returns; the second calls for changing what travels with the excerpt. Neither requires a better writing model to establish where the information disappeared.</p>
 
     <figure class="example" data-example="context" aria-labelledby="context-title">
       <svg viewBox="0 0 316 156" role="img" aria-label="Search and model input are compared line by line. The input can hold only two of the three lines.">
@@ -274,7 +318,7 @@
         <rect class="window" x="184" y="34" width="126" height="68" rx="3"/>
       </svg>
       <figcaption>
-        <span class="credit">Fig. 05 · Proposed experiment · Illustrative excerpts</span>
+        <span class="credit">Fig. 06 · Proposed experiment · Illustrative excerpts</span>
         <strong id="context-title">Where did the heading go?</strong>
         <span class="summary">A search miss leaves no heading to pack. On a hit, keeping “Recorded by” with B displaces a conflicting note from the same space.</span>
         <ol hidden>
@@ -285,53 +329,7 @@
       </figcaption>
     </figure>
 
-    <p>A separate record of facts in PostgreSQL gave the application a way to hold on to a distinction that might otherwise disappear each time the same material was condensed. It also gave a lawyer a place to correct it.</p>
-
-    <h2>Before the first sentence</h2>
-
-    <p>I attached a confidence score to each field. That let a lawyer see where the software was uncertain, down to a single value. A high score could still accompany a mistake. The decision about which facts to use belonged to the lawyer, who could correct the values and approve them before the system generated a draft.</p>
-
-    <figure class="example" data-example="review" aria-labelledby="review-title">
-      <svg viewBox="0 0 316 156" role="img" aria-label="A spreadsheet compares B’s role with the source. The draft stays locked through correction and opens only after lawyer approval.">
-        <text class="script" x="10" y="21">“Recorded by B”</text>
-        <path class="trace" pathLength="1" d="M12 25q45 -3 102 0"/>
-        <rect class="paper" x="9" y="37" width="298" height="58"/>
-        <rect class="field" x="78" y="64" width="111" height="30"/>
-        <path class="rule" d="M9 63H307M77 37V95M190 37V95"/>
-        <text class="small" x="19" y="55">Name</text><text class="small" x="87" y="55">Role</text>
-        <text class="small" x="201" y="55">Model score</text>
-        <text x="20" y="85">B</text><text x="201" y="85">High</text>
-        <text data-at="1" class="amber" x="87" y="85">Gave</text>
-        <text data-at="2 3 4 s" class="green" x="87" y="85">Recorded</text>
-        <g data-at="1 2">
-          <path class="warning" pathLength="1" d="M135 96V117M120 117H150"/>
-          <text class="center amber" x="158" y="141">Draft locked · awaiting approval</text>
-        </g>
-        <g data-at="3 4 s">
-          <path class="trace" pathLength="1" d="M135 96V117h19l-5 -4m5 4l-5 4"/>
-          <text class="green" x="165" y="121">Lawyer approved</text>
-          <text data-at="3" x="9" y="146">Ready to draft</text>
-          <text data-at="4 s" class="script" x="9" y="146">“B recorded the statement.”</text>
-        </g>
-      </svg>
-      <figcaption>
-        <span class="credit">Fig. 06 · Owner-reported review · Illustrative field</span>
-        <strong id="review-title">Who can open the gate?</strong>
-        <span class="summary">Despite high confidence, the role is wrong. A lawyer changes “Gave” to “Recorded” and approves the field before the draft can use it.</span>
-        <ol hidden>
-          <li>The score is high. The source says B recorded the statement, but the field says B gave it.</li>
-          <li>The lawyer corrects the role. Generation still has to wait.</li>
-          <li>The lawyer approves the corrected field. Generation can now begin.</li>
-          <li>The draft takes its verb from the approved role.</li>
-        </ol>
-      </figcaption>
-    </figure>
-
-    <p>The reviewed facts were available as structured JSON and as spreadsheets. Read down a column of names and it’s possible to spot two spellings of the same name. Read a chronology and events buried in different documents appear next to each other for the first time. The same body of work could now serve a lawyer checking the file and one preparing a document from it.</p>
-
-    <p>I used Jinja2 for templates and python-docx to produce Word documents. A template could put an approved name in the right place on the page. The harder part was preserving its meaning in the generated prose around it. I saw hallucinations in the model output. Even after a lawyer had checked every field, there was still the matter of what the draft said those people had done.</p>
-
-    <p>The exact links between the original drafts and their sources are uncertain. In a rebuild today, each exported section would carry references to the approved facts it used and, through them, to the relevant passages on the original pages. That trail could be followed in reverse, too. A change to a participant’s role would identify which sections needed another look, including those that used a summary written before the correction.</p>
+    <p>A draft can also contradict the facts it receives. In a rebuild, I’d link a generated section to the exact approved revision it used, then treat an edit as a change to a dependency. If a reviewer corrects a role, I want to know which outputs still reflect the old version before anyone exports them. That’s the same kind of state problem as a retried job: know which version you’re looking at, and don’t let an old result masquerade as the current one.</p>
 
     <figure class="example" data-example="revision" aria-labelledby="revision-title">
       <svg viewBox="0 0 316 156" role="img" aria-label="A role feeds a chronology and a summary used by a draft. Changing the role flags both paths for review.">
@@ -373,61 +371,11 @@
       </figcaption>
     </figure>
 
-    <h2>What daily use established</h2>
+    <h2>Verify recovery, then measure the finished job</h2>
 
-    <p>By the end of 2023, 6–15 lawyers were using the system daily in production. A small group could generate a substantial amount of model traffic. Each new case brought its own volume of pages, and a single document could contribute to several kinds of output.</p>
+    <p>Shipping changes would deserve the same discipline as running jobs. For a rebuild I’d package the API and worker as versioned images and record which processing version produced each output. A worker rollout could then drain or resume existing jobs instead of turning the deployment into a batch retry. Schema changes would remain readable by the previous application version long enough to roll back. Those are proposed controls, not a description of the historical release pipeline.</p>
 
-    <p>I ran into rate limits and cost constraints. Beyond the provider’s quota, starting more workers would just leave more requests waiting for a turn. In 2023 I routed routine work to GPT-3.5 and reserved GPT-4 for more complex tasks. I tracked token use by case, so the many small requests that looked cheap in isolation could be counted together. There’s no reliable figure for how much the routing saved.</p>
-
-    <figure class="example" data-example="quota" aria-labelledby="quota-title">
-      <svg viewBox="0 0 316 156" role="img" aria-label="A rate limit delays a request. Routine and complex requests take different model paths, and both contribute to one case total.">
-        <g data-at="1 2">
-          <text x="6" y="21">Workers</text><text class="end" x="307" y="21">Provider quota</text>
-          <path class="command" d="M8 43H192M8 68H192"/>
-          <path class="tip" d="M192 43l-6 -5m6 5l-6 5M192 68l-6 -5m6 5l-6 5"/>
-          <path class="warning" pathLength="1" d="M199 31V80"/>
-          <text class="amber" x="214" y="60">429</text>
-          <g data-at="1"><text x="6" y="118">More workers, same limit</text></g>
-          <g data-at="2">
-            <path class="warning" pathLength="1" d="M9 105H127M9 99V111M127 99V111"/>
-            <path class="command" d="M134 105H297"/>
-            <path class="tip" d="M297 105l-7 -5m7 5l-7 5"/>
-            <text class="amber" x="46" y="134">Wait</text><text class="blue" x="194" y="134">Retry</text>
-          </g>
-        </g>
-        <g data-at="3 4 s">
-          <text class="small" x="7" y="17">Work</text><text class="small" x="167" y="17">Model</text>
-          <text x="7" y="45">Routine</text><text x="7" y="81">Complex</text>
-          <path class="command" d="M82 40H155M82 76H155"/>
-          <path class="tip" d="M155 40l-6 -5m6 5l-6 5M155 76l-6 -5m6 5l-6 5"/>
-          <text class="blue" x="167" y="45">GPT-3.5</text><text class="blue" x="167" y="81">GPT-4</text>
-          <path class="rule" d="M7 101H231"/>
-          <text x="7" y="128">Case tokens</text>
-          <g data-at="4 s">
-            <path class="trace" pathLength="1" d="M236 40H276V76M236 76H276V123H202l6 -5m-6 5l6 5"/>
-            <text class="green" x="110" y="128">Both paths</text>
-          </g>
-          <text class="small" data-at="3" x="110" y="128">Count both paths</text>
-        </g>
-      </svg>
-      <figcaption>
-        <span class="credit">Fig. 08 · Owner-reported 2023 routing · Illustrative traffic</span>
-        <strong id="quota-title">A limit and a running total</strong>
-        <span class="summary">A 429 could prompt a wait before retry. In 2023, routine work went to GPT-3.5 and harder tasks to GPT-4. Both counted toward the case’s token use.</span>
-        <ol hidden>
-          <li>Suppose the provider returns 429. Sending another worker to the same limit won’t clear it.</li>
-          <li>One option is to back off and retry later. The provider still sets the limit.</li>
-          <li>A separate choice in 2023 sent routine work to GPT-3.5 and harder tasks to GPT-4.</li>
-          <li>Add both paths to the case’s token count. The total alone can’t establish savings.</li>
-        </ol>
-      </figcaption>
-    </figure>
-
-    <p>Today it would be useful to track how long the oldest page had been waiting and how often the provider was turning requests away. But even a perfect record of how long it took to deliver a draft would stop just as the lawyer started reading it.</p>
-
-    <p>A fair comparison of the two models could start with whole cases set aside before tuning, so pages from the same file never appear on both sides of the test. Each model would get the same reviewed facts and passages. Lawyers could mark unsupported claims, correct the drafts and record how much time they spent finding the evidence again. A cheaper draft that sends its reader back through the file has moved a cost somewhere the token count can’t see.</p>
-
-    <p>To understand a wrong role, it would help to record which passages search found and which actually reached the model. Comparing both sets with the passages a lawyer marked would show how often the crucial line was lost in search and how often it was cut for space. If the line was cut for space, one experiment would keep a table heading with its rows whenever an excerpt crossed a page break. The tradeoff would show up in the other evidence displaced by the longer excerpts.</p>
+    <p>I’d judge the two halves of the service separately. Can users submit work and check status while processing is busy? Can a completed draft actually save a lawyer work? On the infrastructure side I’d terminate a worker before and after it saves a result, restore the database into an isolated environment, and check the cases that remain unfinished. On the output side I’d replay a small set of whole cases held out from tuning and measure unsupported claims, edits, review time and cost per completed case. I don’t have historical numbers for those tests.</p>
 
     <figure class="example" data-example="audit" aria-labelledby="audit-title">
       <svg viewBox="0 0 316 156" role="img" aria-label="Hold out whole cases and compare two drafts on identical evidence. Trace the heading from the reviewer’s selection to search and model input.">
@@ -459,7 +407,7 @@
         </g>
       </svg>
       <figcaption>
-        <span class="credit">Fig. 09 · Proposed evaluation · Illustrative results</span>
+        <span class="credit">Fig. 08 · Proposed evaluation · Illustrative results</span>
         <strong id="audit-title">The first missing line</strong>
         <span class="summary">On the same held-out case, compare model cost, unsupported claims and review time. Here search finds the heading, but the model input omits it. Packing is the first failure.</span>
         <ol hidden>
@@ -470,7 +418,7 @@
       </figcaption>
     </figure>
 
-    <p>One test of the whole system would start back in the spreadsheet. Change one person’s role and follow the correction through the chronology and the draft. How much of the file does a lawyer have to read again to be sure the old mistake is gone? For someone who started with 10,000 pages, that second reading is the one the software ought to make short.</p>
+    <p>The hardest problem was not getting the first successful draft. It was leaving enough state behind that a person could tell what had arrived, what was uncertain, and what would still be true after a retry or a correction. That is what made the project a system rather than a sequence of model calls.</p>
   </article>
   <footer aria-label="Source notes">
     <h2>Source notes</h2>
