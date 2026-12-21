@@ -33,6 +33,7 @@ For the budget exercise, open [the packing decision](index.html#doc-retrieval-4)
 
 ## Sources and compatibility
 
+- [Read the retrospective](retrospective.html) · Stefan Novak on building STC Legal AI in 2022–23
 - [Written companion](companion.html) with paragraph permalinks and [review instructions](feedback/README.md)
 - [Reviewed public PDFs V4–V12](archive/index.html), [version catalog](archive/timeline.json) and [edited notes](archive/owner-comments.json)
 - [Previous 32-step whiteboard](legacy.html) and [its source map](RETROSPECTIVE.md)
@@ -47,6 +48,7 @@ Published links such as [#s05-3](index.html#s05-3) redirect to the same step on 
 Run from the repository root. The browser suites use an existing Node-resolvable installation of `playwright-core` and Chromium. Set `CHROME` to an installed Chromium executable if needed. Use `CHROME_SINGLE_PROCESS=1` for constrained headless environments.
 
 ```sh
+node scripts/test_retrospective.cjs
 node scripts/test_companion.cjs
 node scripts/test_production.cjs
 node scripts/test_board.cjs

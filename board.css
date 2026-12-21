@@ -21,6 +21,7 @@ header,.brand,.tools,#layers,#acts,#depth,.trace,#inspect,.label,footer,#transpo
 header{justify-content:space-between;gap:12px;min-height:72px}
 .brand{gap:10px;font-weight:700;font-size:21px;letter-spacing:-.7px;white-space:nowrap}
 .brand span{font:13px var(--mono);letter-spacing:0;color:var(--muted);border-left:1px solid var(--line);padding-left:12px}
+.retrospective{display:block;width:fit-content;font-size:13px;font-weight:550;line-height:24px}
 #layers,.tools{gap:4px}
 #layers button,#depth button{color:var(--muted)}
 #layers [aria-pressed=true],#depth [aria-pressed=true]{background:#e5ecfc;color:var(--blue)}
