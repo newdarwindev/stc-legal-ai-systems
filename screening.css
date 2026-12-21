@@ -231,3 +231,8 @@
 @media print {
   #spot,#inset,#transport,#caption { display:none!important }
 }
+
+@media (min-width:981px) and (max-height:820px) {
+  .watch #inset .vector-drill div { margin-top:.22em; padding:.29em .5em; gap:.12em }
+  .watch #inset .vector-drill { line-height:1.23 }
+}

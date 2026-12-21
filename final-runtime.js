@@ -4,7 +4,7 @@
     ["topology","Topology","Where would you run document Q&A with citations?",[
       [1,"Start with the reported components","The owner reported API and Celery on EC2 with Docker Compose, S3, PostgreSQL, Redis, a model API and semantic search. PaddleOCR was reported; exact builds and vector backend are unknown. From here, late-2022 versions illustrate choices, not deployment claims."],
       [2,"Span two zones with one public ALB","For a 2022–23 design, pay for a public ALB and spare private EC2 capacity in two zones. Accept only ALB traffic at the API listener. Scope roles by workload. Test requests during a zone loss."],
-      [3,"Keep scans off the question path","Separate query and Celery pools cost idle EC2 hours. Watch shared DB waits and provider throttles. Use an S3 gateway endpoint for files and a public NAT per zone for model traffic."]
+      [3,"Keep scans off the question path","Separate query, Celery and Milvus 2.2.0 pools. S3 keeps scans and RDS owns state and access. Milvus is private, not an RDS extension. Add search capacity without scaling the writer."]
     ]],
     ["failure","Failure","What survives if the writer’s zone goes dark?",[
       [4,"Recover from the receipt","S3 holds versions. Postgres owns jobs, leases, results and publication. Redis carries disposable hints. Drop a hint and time how long a scan of unfinished jobs takes to recover it."],
@@ -18,15 +18,15 @@
       [10,"Find the limit in pages per minute","1M manuals × 10 pages × 2 passages gives 20M passages. PaddleOCR 2.6.0.1 can feed a text-davinci-002 completion in the 2022 example. At 1k tokens/page, 40k tokens/min caps extraction at 40 pages/min."]
     ]],
     ["evidence","Evidence","When does the timer start in live mode?",[
-      [11,"Publish one complete revision","Once all of v2 is searchable, switch the pointer atomically if it’s still the newest edit. Measure receipt to publication. Authorize the reader and pin the published IDs before retrieval."],
+      [11,"Publish one complete revision","Batch v2 vectors into a separate index generation. Probe expected spans before RDS publishes the revision and index generation together. Keep v1 live if the index is still catching up."],
       [12,"Trace the live and demo lines","With spaCy 3.4.4, split on sentences inside each section and keep its heading. If L8 finishes sixth and we pack five, fix ranking. If its heading vanished, fix packing."],
-      [13,"Test the simplest search first","Start with PostgreSQL 14.6 full-text search. For paraphrase misses, compare 384-D MiniLM in pgvector 0.3.2 with the lexical baseline. Faiss 1.7.3 is the local exact-search alternative."],
+      [13,"Test the simplest search first","PostgreSQL 14.6 stays lexical; Milvus 2.2.0 handles vectors. Route to relevant buckets, filter by tenant and pinned revision, then merge top-k. Faiss 1.7.3 is the exact recall baseline."],
       [14,"Open the cited sentence","Resolve the supplied span ID and exact quote. Recheck access. Yesterday’s v1 link still says “at launch.” A new v2 answer needs the live heading and “first click.” Abstain if unsupported."]
     ]],
     ["budgets","Budgets","Can we afford a second look at conflicting evidence?",[
       [15,"Leave 400 ms for variation","Plan 3,600 ms across five stages. Measure p95 end to end and by slice. Stage percentiles don’t add. If conflicts miss 4 s, trace slot wait and generation separately."],
       [16,"Charge every attempt to the question","Charge all input and output across attempts. The reported GPT-3.5 Turbo / GPT-4 split belongs to 2023. Compare only when time, tokens and a slot remain."],
-      [17,"Size for the mean, then test bursts","At 10 questions/s and 1.2 calls each, a 2 s mean gives 24 busy slots out of 32. Replay bursts and zone loss. Divide all query spend, including retries and refusals, by supported answers."]
+      [17,"Size for the mean, then test bursts","At 10 questions/s and 1.2 calls each, a 2 s mean gives 24 busy slots out of 32. Replay bursts and zone loss. Split oversized vector buckets for memory; add read replicas for QPS. Measure worst-bucket lag and p95 before adding either."]
     ]],
     ["eval","Evaluation","Would you enable the conflict check?",[
       [18,"Pair the same held-out cases","A drafts once. B can compare conflicts. Hold out whole manual families. With ir-measures 0.3.1, score recall@10 and nDCG@10; replay the same cases and load."],
@@ -74,25 +74,25 @@ pre-commit  · 0 rows → retry on expiry
 post-commit · 1 row  → replay adds 0
 paid retry · 2 × 1,000 = 2,000 tokens`,
       "One result can cost two calls. Count pages and tokens separately."],
-    11: ["Row write", "RDS → Query · snapshot",
-`BEGIN · lock document d4
-latest_rev_id=v2 AND searchable=true
-active_rev_id: v1 → v2 · COMMIT
-read d4 · allowed=true
-pin rev_id=v2 · access_version=7`,
-      "No ACL copy. Verify current access again before returning the answer."],
+    11: ["Row write", "Indexer → RDS · publish fence",
+`verify v2 expected IDs · index=g2
+BEGIN · lock d4 · latest_rev_id=v2
+active_rev_id=v2 · index_gen=g2
+COMMIT · otherwise keep v1/g1
+read pin: d4 / v2 / g2 / acl=7`,
+      "A successful insert is not publication. Verify search visibility and recheck ACLs."],
     12: ["Wire payload", "Query → Model API",
 `[{"span_id":"L8","mode":"Live",
   "text":"The timer starts on the first click."},
  {"span_id":"D8","mode":"Demo",
   "text":"The timer starts at launch."}]`,
       "No S3 key or ACL. Spend tokens on the headings to preserve context."],
-    13: ["Row read", "Query · ranking test",
-`filter doc_id=d4 · rev_id=v2 · allowed
-span_id=L8  retrieved=true  rank=6
-keep=5      packed=false
-model sees D8 without L8`,
-      "IDs and ranks omit text. Test reranking before paying for another draft."],
+    13: ["Row read", "Query → Milvus · candidate lookup",
+`bucket=03 · filter t1 / d4 / v2 / g2
+Milvus returns span IDs + scores
+merge top-10 · L8 rank=6
+keep=5 → L8 not packed`,
+      "RDS validates returned IDs; the index cannot grant access. Tune recall before drafting."],
     14: ["Wire payload", "Query → API · citation",
 `{"rev_id":"v2","page":8,"span_id":"L8"}
 v2 / 8 / L8 → Live
