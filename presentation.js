@@ -2,87 +2,111 @@
 "use strict";
 
 const citations = {
-  workload: "Case workload", cloud: "Cloud architecture", "cloud-title": "Fig. 01 · State",
-  "retry-title": "Fig. 02 · Retry", "quota-title": "Fig. 03 · Quota",
-  chatops: "ChatOps", "ops-title": "Fig. 04 · Incident",
-  evaluation: "Evaluation", "review-title": "Fig. 05 · Approval",
-  "context-title": "Fig. 06 · Context", "audit-title": "Fig. 07 · Audit",
-  "eval-rubric": "Evaluation rubric", rollout: "Release plan"
+  workload:"Workload", cloud:"Intake", "cloud-title":"Fig. 01 · State",
+  receipt:"Confirmation", "receipt-title":"Fig. 02 · Publish",
+  dispatch:"Backpressure", "dispatch-title":"Fig. 03 · Fairness",
+  recovery:"Redelivery", "retry-title":"Fig. 04 · Retry",
+  limits:"Provider limits", "quota-title":"Fig. 05 · Quota",
+  pools:"Worker pools", "pools-title":"Fig. 06 · Limits",
+  capacity:"Capacity math", "capacity-title":"Fig. 07 · Drain",
+  chatops:"Operations", "ops-title":"Fig. 08 · Incident",
+  evaluation:"Review", "review-title":"Fig. 09 · Approval",
+  "context-title":"Fig. 10 · Context", "audit-title":"Fig. 11 · Audit",
+  "eval-rubric":"Rubric", rollout:"Release plan",
+  "eval-trace":"First loss", "eval-judge":"Claim check", "eval-calibration":"Calibration",
+  "eval-audit":"Audit sample", "eval-pair":"Paired case", "eval-fix":"Packing fix",
+  "eval-slices":"Stress cases", "eval-cost":"Review cost"
 };
 
-// The step controls change the state of one drawing at a time. Each state
-// carries its own provenance, including the switches within recovery.
+// Keep the original step addresses. Extend each argument after its old last step.
 const scenes = [
   {
-    id:"cloud", topic:"Cloud architecture", title:"Two clocks for one case",
-    status:"Reported components · Reconstructed flow", sources:["cloud","cloud-title"],
+    id:"cloud", topic:"Case ingestion", title:"When can I say “received”?",
+    status:"Reported stack · Reconstructed flow", sources:["cloud","cloud-title"],
     draw:cloud, steps:[
-      ["Confirm receipt", "By the end of 2023, 6–15 lawyers used STC daily. A case could exceed 10,000 pages. Lawyers needed to know their files had arrived while the pages were still processing.", null, ["workload","cloud-title"]],
-      ["Keep the originals", "S3 held the files. The API and Celery workers ran on EC2 with Docker Compose. Replacing an application process and recovering the original files were separate problems."],
-      ["Process pages independently", "Redis carried work to Celery. One submission could create hundreds of page jobs. Several hours per 100 pages was tolerable, not a measured latency or service guarantee."],
-      ["Read the results", "PostgreSQL held structured results. Lawyers could use finished work while other pages were pending. An empty queue alone couldn’t say which pages were ready."]
+      ["Small team, large bursts", "By late 2023, 6–15 lawyers used STC daily. One case could exceed 10,000 pages. Would you keep the upload open through OCR?", null, ["workload","cloud-title"]],
+      ["Separate files from processes", "S3 held originals. The application and workers ran on EC2 with Docker Compose. Restarting a process should leave the files intact."],
+      ["Move page work off the request", "Redis and Celery carried background work. Several hours per 100 pages was tolerable in this workflow. That was never a latency SLA."],
+      ["What actually finished?", "PostgreSQL held structured results. An empty queue could also mean nobody ever published the job."],
+      ["Crash after upload", "A finalized object alone earns no receipt. Match it to the upload session and verify its checksum before accepting the revision.", "Reconstructed failure", ["receipt","receipt-title"]],
+      ["Commit before confirming", "Save the manifest and a pending publish record together. If the reply is lost, the same upload key returns the same receipt.", "Proposed control plane", ["receipt","receipt-title"]],
+      ["Recover the missing job", "A relay retries unsent work from the outbox. A crash after sending can deliver the same job twice.", "Proposed control plane", ["receipt","receipt-title"]],
+      ["Bound the fan-out", "Keep the page list durable. Dispatch references only as slots open. Parallel workers fetch bytes directly and commit each result.", "Proposed data plane", ["dispatch","dispatch-title"]],
+      ["Leave room for a second case", "A finishes page 2. Give B the slot under per-case and global caps. When the next stage fills, stop refilling the window.", "Proposed backpressure", ["dispatch","dispatch-title"]]
     ]
   },
   {
-    id:"recovery", topic:"Recovery and capacity", title:"What should a retry repeat?",
-    status:"Reconstructed recovery", sources:["cloud","retry-title"],
+    id:"recovery", topic:"Recovery and capacity", title:"What does another worker buy?",
+    status:"Reconstructed recovery", sources:["recovery","retry-title"],
     draw:recovery, steps:[
-      ["Stop before commit", "I’d save the job identity before replying. If the worker stopped before saving page B, B would still be pending. A new worker could resume B without repeating A or C."],
-      ["Stop after commit", "I’d save B’s result and completion together. If the worker stopped before acknowledging delivery, a retry would find the committed result and skip a second write."],
-      ["Check the source", "The same job on the same input revision can reuse its result. A second scan with an extra mark has its own source. Keep both scans for the reviewer.", "Reconstructed retry · Illustrative scans"],
-      ["Identify the limit", "If the oldest eligible job gets older, completions fall and the provider returns 429, more workers just add requests. Wait before retrying. The provider still sets the limit.", "Reported limits · Proposed response", ["cloud","quota-title"]],
-      ["Count both routes", "In 2023, routine tasks went to GPT-3.5 and harder ones to GPT-4. Tracking tokens by case made spend visible. It couldn’t show whether a cheaper draft took longer to fix.", "Reported 2023 routing", ["cloud","quota-title"]]
+      ["Crash before commit", "The lease expires. Only B needs another attempt. A and C already have results for this revision."],
+      ["Crash before ACK", "Commit the result and completion together, then acknowledge delivery. A unique job key protects the write even if attempts race."],
+      ["Keep the second scan", "A retry reuses the same source revision. A new scan with an extra mark has its own identity and needs review.", "Reconstructed retry · Fictional scans"],
+      ["Retries compete with fresh work", "I saw provider limits. Here a 429 pauses admission. Back off with jitter and cap attempts so retries can’t consume the queue.", "Reported limits · Proposed retry", ["limits","quota-title"]],
+      ["Count both routes", "In 2023 I routed routine work to GPT-3.5 and harder work to GPT-4. Tokens per case tracked spend. What caps throughput?", "Reported 2023 routing", ["limits","quota-title"]],
+      ["Scale the saturated stage", "Add API replicas for slow confirmations under CPU pressure. For an aging OCR queue, add CPU only with room for peak raster memory.", "Proposed scaling policy", ["pools","pools-title"]],
+      ["Protect the connection pool", "A worker holding a database connection during a model call can stall receipts. Reserve API capacity and borrow only for short writes.", "Proposed pool limits", ["pools","pools-title"]],
+      ["Convert every limit to pages", "Assume one request and 1,000 tokens per page. At 60 RPM and 40,000 TPM, tokens cap the model at 40 pages/min.", "Synthetic capacity plan", ["capacity","pools-title"]],
+      ["Find the bottleneck", "Four OCR slots at 3 seconds/page give 80 pages/min. Assume 90 writes/min and one write/page. The model still caps output at 40.", "Synthetic capacity plan", ["capacity","pools-title"]],
+      ["Price the burst", "Start empty. Feed 60 pages/min for 10 minutes with no retries. At 40 completions/min, 200 pages remain outstanding.", "Synthetic capacity plan", ["capacity","capacity-title"]]
     ]
   },
   {
-    id:"chatops", topic:"ChatOps", title:"Who can retry a job?",
-    status:"Proposed ChatOps", sources:["chatops","ops-title"], draw:incident, steps:[
-      ["Open one incident thread", "On a sustained stall, post the opaque run ID, stalled stage, oldest job age and console link. Keep chat read-only. Exclude names, documents, prompts and drafts."],
-      ["Diagnose the slowdown", "After a worker rollout, jobs might be waiting, running under a rate limit, or finishing without a usable result. An operator needs to tell those states apart before acting."],
-      ["Limit the action", "Rehearse a stopped worker and a failed deployment. Limit retries to authorized operators and pending jobs on the same revision. Allow disabling this action separately."],
-      ["Read the job again", "The job service rechecks permission and current state at execution. Reject the request if the job finished or the input revision changed."],
-      ["Return a receipt", "Link the outcome to the thread. “Requested” doesn’t prove completion. Follow the same run ID through the alert, job record and release evidence."]
+    id:"chatops", topic:"Queue operations", title:"How long until we catch up?",
+    status:"Proposed operations", sources:["chatops","ops-title"], draw:incident, steps:[
+      ["Drain while work still arrives", "Arrivals fall to 20 pages/min. The model stage clears 40, so the backlog shrinks by 20 pages/min. Clearing 200 takes 10 minutes.", "Synthetic capacity plan", ["capacity","capacity-title"]],
+      ["Inspect progress by stage", "Behind 200 pages in FIFO, a page waits about 5 minutes at 40/min. Fair rotation changes that. Measure actual waits.", "Synthetic wait · Proposed metrics"],
+      ["Retry pending work only", "For a sustained stall, send a run ID and stage to read-only chat. Inspect failures in the restricted console before redrive."],
+      ["Reject stale redrives", "Recheck authorization, source revision and pending state at execution. Reject a finished job or a superseded scan."],
+      ["Demand a completion receipt", "Redrive in small batches under the same limits. Link the outcome to the run. A retry request alone proves nothing."],
+      ["What if counts disagree?", "If workers report success but a required page is missing, reconcile against the manifest. Hold the draft until the gap is resolved.",null,["dispatch","ops-title"]]
     ]
   },
   {
-    id:"review", topic:"Lawyer review", title:"Who approves a fact?",
-    status:"Reported workflow · Illustrative field", sources:["evaluation","review-title"],
+    id:"review", topic:"Lawyer review", title:"Which revision did we approve?",
+    status:"Synthetic field · Proposed checks", sources:["evaluation","review-title"],
     draw:review, steps:[
-      ["Check the verb", "The model gives the field a high score. The source says B recorded the statement. The extracted role says B gave it."],
-      ["Correct the role", "The lawyer changes the role from “Gave” to “Recorded” against the source. The corrected fact still needs approval."],
-      ["Approve the fact", "The lawyer approves the corrected field. Generation can now use it. In this example the draft preserves the approved verb."],
-      ["Verify the output", "STC still assigned people the wrong roles and invented facts. An approved input couldn’t guarantee faithful writing. How much work did the lawyer have left to do?"]
+      ["Read the source", "Every page finished. The model still says B gave the statement. The scan says B recorded it."],
+      ["Correct the role", "A lawyer fixes the field against this scan. A correction alone shouldn’t unlock the draft."],
+      ["Approve this revision", "Bind approval to the reviewed evidence. In this example the writer carries the corrected verb into the draft."],
+      ["Invalidate stale approval", "If a replacement scan arrives, reopen affected fields and block the old export. Check the draft for invented facts too."]
     ]
   },
   {
-    id:"evaluation", topic:"Evaluation design", title:"How should we score a draft?",
+    id:"evaluation", topic:"Paired replay", title:"Can we trust the draft?",
     status:"Proposed evaluation", sources:["eval-rubric","audit-title"], draw:evaluate, steps:[
-      ["Split by whole case", "Produce a reviewable draft from one case revision. Keep all its pages together. Include clean and noisy scans, long cases, conflicting sources and cases that require abstention."],
-      ["Define the evidence first", "Before seeing either answer, a reviewer marks required facts, supporting passages and ambiguities, and defines a material error. Give both versions the same inputs."],
-      ["Run deterministic checks", "Check each output before scoring it. In the short regression suite, also fail known examples of duplicate output, stale exports or unsupported claims."],
-      ["Score each dimension from 0 to 2", "A material claim that lacks support or contradicts its source scores zero for grounding and vetoes release. Log review minutes separately."],
-      ["Calibrate the reviewers", "Hide version labels. A lawyer chooses the more usable draft or a tie. Resolve material disagreements in double scoring. A model grader can’t override a human veto."],
-      ["Trace the evidence", "Recall@k is the share of required passages in the top k. Measure the fraction of hits kept in the prompt, then check each claim against what the writer received.", null, ["eval-rubric","context-title"]],
-      ["Compare outcomes by case", "Report the share of cases with unsupported material claims and the false abstention rate. Show paired counts by slice, including slow and difficult cases."]
+      ["Keep whole cases together", "Here’s how I’d evaluate the 2022–23 system today. Keep every revision of a case in one set to prevent leakage."],
+      ["Freeze the input", "Pin the question, manifest and evidence revision. Lawyers mark required spans and when to abstain before seeing either draft."],
+      ["Run deterministic checks first", "Reject missing or duplicate pages, stale IDs and malformed fields. Verify each quote at its locator before judging meaning."],
+      ["Score separately, from 0 to 2", "A material claim without support scores zero for grounding and blocks release. Record actual review minutes separately."],
+      ["Blind both reviewers", "Hide version names. Shuffle baseline and candidate, then reverse the order for the LLM. Send flips to a lawyer.",null,["eval-judge","audit-title"]],
+      ["Find the first failure", "Trace the marked span from scan to draft. If the heading reached the writer intact, changing search won’t fix the verb.",null,["eval-trace","context-title"]],
+      ["Compare like with like", "Report paired changes by slice. Count omissions and needless refusals so silence can’t win on grounding alone."],
+      ["An exact quote can mislead", "The locator checks out. The name alone can’t tell us who spoke. The LLM flags the claim for a lawyer.", "Proposed LLM judge · Synthetic case",["eval-judge","audit-title"]],
+      ["Count the missed critical error", "Lawyers labeled every held-out case independently. The judge disagrees on three, including one missed critical role error.", "Synthetic calibration · 20 held-out cases",["eval-calibration","audit-title"]],
+      ["Audit the agreements too", "Route disagreements, high risk and low confidence. Sample agreements by slice. The audit catches the miss. Widen review.", "Synthetic audit · Same 20 cases",["eval-audit","audit-title"]]
     ]
   },
   {
-    id:"veto", topic:"Paired comparison", title:"Is faster review enough?",
-    status:"Synthetic example · 40 paired cases", sources:["eval-rubric","context-title"],
+    id:"veto", topic:"Evidence loss", title:"Is faster review enough?",
+    status:"Synthetic example · 40 paired cases", sources:["eval-pair","context-title"],
     draw:veto, steps:[
-      ["Trace one case", "Both versions find the one required passage in the top five. Recall@5 is 1/1 for this case in both versions. That tells us nothing yet about the other cases."],
-      ["Find the first loss", "Both prompts have room for two lines here. The baseline keeps “Recorded by” with B. The candidate keeps the conflicting note instead and loses the heading."],
-      ["Score the claim", "The candidate makes the material claim anyway. Without the required support it earns zero for grounding. Fix context packing first, then replay the same input."],
-      ["Block the candidate", "Across 40 hypothetical cases, median review falls from 12 to 8 minutes. One new critical error vetoes release. Even a clean rerun would leave production risk.",null,["eval-rubric"]]
+      ["Check retrieval", "Now take a separate set of 40 pairs. Both versions find this case’s required passage in the top five. Did the heading reach the writer?"],
+      ["Keep the prompt budget fixed", "Both prompts fit two lines. The candidate keeps a conflicting note and drops “Recorded by” above B."],
+      ["Block an unsupported role", "Draft A says B gave the statement. Draft B says B recorded it. The lawyer checks the scan, vetoes A, then unblinds the pair."],
+      ["One critical error vetoes release", "Median review falls from 12 to 8 minutes across 40 cases. The new unsupported claim still blocks release.",null,["eval-pair","audit-title"]],
+      ["Pack the heading with the name", "Replay the failed revision. Keep the same search hits, two lines and writer. Protect the heading and flag the displaced conflict.", "Synthetic regression · Same case",["eval-fix","context-title"]],
+      ["Test the fix on hard cases", "Lawyers compare the failed and repaired packers. One noisy scan still prompts a needless refusal. Keep it as a regression.", "Synthetic stress test · 12 separate cases",["eval-slices","audit-title"]],
+      ["Price the review time saved", "The fix costs 60¢ more across 12 cases and saves 12 lawyer minutes. I’d fund a fresh sealed test against the current version.", "Synthetic costs · Same 12 cases",["eval-cost","audit-title"]]
     ]
   },
   {
-    id:"rollout", topic:"Release decision", title:"What would earn a rollout?",
-    status:"Proposed rollout", sources:["rollout","eval-rubric"], draw:rollout, steps:[
-      ["Run in shadow after a fix", "After fixing packing and rerunning the comparison, pair shadow results with current outputs. Keep candidate exports away from clients. Inspect the same difficult slices."],
-      ["Review the disagreements", "A reviewer sees both outputs and their evidence. Record which cases were compared and who approved the decision. Apply the same gate to a model, prompt or worker image."],
-      ["If it fails, keep the current version", "Hold back the candidate and replay the failing inputs from the same source revision. The reviewer can then check where the evidence disappeared."],
-      ["If it passes, start small", "Watch queue behavior and review effort together. Can the operator tell what happened without reading a pile of logs? Can the lawyer tell what changed without rereading the case?"]
+    id:"rollout", topic:"Release decision", title:"Can the live queue afford a trial?",
+    status:"Proposed rollout", sources:["rollout","capacity-title"], draw:rollout, steps:[
+      ["Shadow only with headroom", "After lawyer sign-off, cap shadow and judge work separately. Spend the spare 20 pages/min on shadow traffic and the 200-page backlog cannot drain.", "Proposed trial · Synthetic load"],
+      ["Check both outcomes", "Compare missing pages, p95 waits and reviewer disagreements. Log each revision, sampled agreement and lawyer decision.",null,["rollout","audit-title"]],
+      ["Stop on a regression", "A missed critical claim stops the trial. Keep the current version, expand the audit and replay the same revision and burst."],
+      ["Expand only on evidence", "Start small if lawyers clear the drafts and queue age recovers. Track review minutes and cost per completed case, including retries."]
     ]
   }
 ];
@@ -136,6 +160,10 @@ function box(x,y,w,h,title,note,color="",symbol="") {
 }
 
 function cloud(s,m) {
+  if(s===4)return flow(m,[["S3","Object finalized","bucket"],["API crash","Before commit","stop"],["No receipt","Job missing","queue"]],["Verify","Gap"],"Reconcile the upload session",1,"stop");
+  if(s===5)return flow(m,[["Upload session","Verify checksum","bucket"],["PostgreSQL","Manifest + outbox","db"],["Receipt","Same key, same revision","check"]],["Commit","Reply"],"Durable intent · pages pending",1,"good");
+  if(s===6)return flow(m,[["Outbox","Unsent revision","db"],["Relay","Retry publish","worker"],["Redis","Job reference","queue"]],["Read","Send"],"Duplicate delivery is possible",2);
+  if(s>=7)return dispatch(m,s===8);
   const paths = m ?
     ["M98 59H143","M144 85H99","M188 100V121H54V147","M101 257H118V194H169","M232 222V242"] :
     ["M166 108H301","M306 145H167","M392 174V210","M624 214V177","M717 122H882V208"];
@@ -191,7 +219,54 @@ function flow(m,nodes,links,foot,active=0,tone="blue") {
   return out+reveal(true,text(m?160:500,m?289:281,foot,tone+(m?"":" title")));
 }
 
+// The manifest stays put as the scheduler admits references into a finite window.
+function dispatch(m,fair) {
+  const x=m?160:500, a=m?77:266, b=2*x-a;
+  let out=box(a,42,m?132:250,56,"Case A","Large manifest","blue")+
+    box(b,42,m?132:250,56,"Case B",fair?"Eligible":"Waiting",fair?"good":"");
+  const dx=m?49:117;
+  for(const side of [-1,1]){
+    const dest=x+side*dx, source=side===1&&fair?b:a, color=source===b?"good":"blue";
+    out+=wire(`M${source} 71V88H${dest}V113`,color)+
+      reveal(true,box(dest,141,m?88:180,46,source===b?"B · p1":side===1?"A · p2":"A · p1","",color))+
+      wire(`M${dest} 166V196`,color)+
+      box(dest,223,m?92:187,44,"Worker","",color);
+  }
+  out+=rect(x-dx-(m?53:102),105,2*dx+(m?106:204),68,"window");
+  return out+reveal(true,text(x,284,fair?"Downstream full → pause refill":"Bounded window · page IDs only",fair?"stop":"blue"));
+}
+
+// A fluid example. Horizontal position is elapsed time, height is outstanding pages.
+function backlog(m,drain) {
+  const left=m?38:157, right=m?282:843, mid=(left+right)/2;
+  let out=text(mid,30,drain?"Model stage · drain":"Model stage · burst","title")+
+    rule(`M${left} 58V212H${right}`)+
+    text(left,237,"0","small quiet")+text(mid,237,"10 min","small quiet")+
+    text(right,237,"20 min","small quiet")+
+    text(mid,65,"200 pages","title stop")+
+    wire(`M${left} 211L${mid} 84`,"stop",!drain);
+  if(drain)out+=wire(`M${mid} 84L${right} 211`,"good");
+  return out+reveal(true,text(mid,282,drain?"40 out − 20 in = 20 pages/min":"60 in − 40 out = 20 pages/min",drain?"good":"stop"));
+}
+
+function bottleneck(m) {
+  const start=m?73:260, unit=m?1.95:6.4;
+  let out=text(m?160:500,35,"Capacity · pages/min","title");
+  ["OCR","Model","DB"].forEach((label,i)=>{
+    const y=68+60*i, n=[80,40,90][i];
+    out+=text(m?36:177,y+22,label)+rect(start,y,n*unit,30,i===1?"constraint":"baseline",4)+
+      reveal(true,text(start+n*unit+(m?21:41),y+22,n,i===1?"title stop":"title"));
+  });
+  return out+mark(`M${start+unit*40} 57V235`,"stop")+
+    reveal(true,text(m?160:500,277,"Token ceiling · 40 pages/min","title stop"));
+}
+
 function recovery(s,m) {
+  if(s===5)return flow(m,[["API","Receipt latency","api"],["OCR pool","CPU + raster memory","worker"],["Model pool","Shared quota","queue"]],["Admit","Text"],"More processes can exhaust RAM",1,"stop");
+  if(s===6)return flow(m,[["Model call","No DB connection","clock"],["Write pool","Bound connections","db"],["API reserve","Receipts stay live","api"]],["Result","Protect"],"Release the connection on commit",1,"good");
+  if(s===7)return flow(m,[["One page","1 request · 1,000 tokens","pages"],["Shared limits","60 RPM · 40,000 TPM","clock"],["Model","40 pages/min","worker"]],["Budget","Lower cap"],"min(60, 40,000 ÷ 1,000) = 40",2,"stop");
+  if(s===8)return bottleneck(m);
+  if(s===9)return backlog(m,false);
   if(s<2) {
     let out=text(m?160:500,m?30:40,"Same job · same input revision","blue")+
       rect(m?11:130,m?50:66,m?298:740,m?157:159,"frame")+
@@ -207,7 +282,7 @@ function recovery(s,m) {
       out+=reveal(i===1,group(color,row));
     });
     return out+wire(m?"M310 147h6v79H4v-79h6":"M875 166h64v95H66v-95h57",s?"good":"stop")+
-      reveal(true,text(m?160:500,m?268:298,s?"Retry skips B · one saved result":"Resume B · no saved result",s?"title good":"title stop"));
+      reveal(true,text(m?160:500,m?268:298,s?"Lost ACK · one saved result":"Resume B · no saved result",s?"title good":"title stop"));
   }
   if (s===2) {
     const x=m?82:308, gap=m?156:384, w=m?122:214;
@@ -233,17 +308,24 @@ function recovery(s,m) {
 }
 
 function incident(s,m) {
+  if(s===0)return backlog(m,true);
+  if(s===1)return rows(m,"Inspect progress · each stage",[
+    ["Count pages","Eligible / running / delayed / done"],
+    ["Oldest eligible age","Now − earliest ready time"],
+    ["p95 queue wait","Ready → start for recent attempts"],
+    ["Progress","Completions/min · retries/min"]
+  ]);
+  if(s===5)return flow(m,[["Manifest","Page B required","folder"],["Results","B missing","stop"],["Hold draft","Reconcile B","lock"]],["Compare","Gap"],"Queue empty ≠ case complete",1,"stop");
   const names=[
-    ["Incident thread","Opaque run ID","thread"],["Restricted console","Operator","console"],["Job service","Current job state","db"]
+    ["Incident thread","Run ID · stage · age","thread"],
+    ["Restricted console","Retry pending jobs","console"],
+    ["Job service","Current revision","db"]
   ];
-  if(!s) names[0][1]="Run ID · stage · job age";
-  if(s===1) names[1][1]="Inspect progress";
-  if(s===2) names[1][1]="Retry pending jobs";
-  if(s>=3) names[2][1]=s===3?"Recheck at execution":"Record outcome";
-  if(s===4) names[0][1]="Link to receipt";
-  const foot=["Read only · one thread per incident","Waiting, throttled or missing a result?","Pending jobs · same revision only","Stale request? Reject the retry.","Run ID · completion record"][s];
-  let out=flow(m,names,["Open link",s>=2?"Request":"Check"],foot,[0,1,1,2,2][s],s===3?"stop":s===4?"good":"blue");
-  if (s===4) out+=wire(m?"M298 232H310V38H300":"M845 70V26H155V68","good");
+  if(s===3)names[2][1]="Recheck at execution";
+  if(s===4)names[0][1]="Link to receipt";
+  const foot=s===2?"Read-only chat · no case data":s===3?"Stale revision? Reject the retry.":"Run ID · completion record";
+  let out=flow(m,names,["Inspect","Redrive"],foot,s===2?1:2,s===3?"stop":s===4?"good":"blue");
+  if(s===4)out+=wire(m?"M298 232H310V38H300":"M845 70V26H155V68","good");
   return out;
 }
 function review(s,m) {
@@ -260,7 +342,7 @@ function review(s,m) {
   if(s<2) return out+mark(`M${cols[1]} 168v35m-17 0h34`,"stop")+
     icon("lock",x,229,24,"stop")+text(x,270,"Draft locked · awaiting approval","stop");
   return out+wire(`M${cols[1]} 169v33`,"good",s===2)+
-    text(x,227,"Lawyer approved","good")+
+    text(x,227,s===3?"Scan replaced · export locked":"Lawyer approved",s===3?"stop":"good")+
     reveal(true,text(x,271,s===2?"“B recorded the statement.”":"Check roles and invented facts",s===2?"title":"title stop"))+
     (s===3?mark(m?"M38 281h244":"M318 283h364","stop"):"");
 }
@@ -282,63 +364,102 @@ function rows(m,heading,entries,accent="blue") {
 function evaluate(s,m) {
   switch(s){
     case 0: {
-      const sets=[["Development","Tune"],["Sealed test","Decide release"],["Regression","Known failures"]];
-      let out=icon("folder",m?65:500,m?116:50,m?54:49)+text(m?65:500,m?167:102,"Whole cases","title");
+      const sets=[["Development","Tune"],["Calibration","Check the judge"],["Regression","Known failures"],["Sealed test","Decide release"]];
+      let out=icon("folder",m?59:500,m?116:50,m?54:49)+text(m?59:500,m?167:102,"Whole cases","title");
       sets.forEach(([name,detail],i)=>{
-        const x=m?229:185+315*i, y=m?54+94*i:235;
-        out+=wire(m?`M95 130H117V${y}H144`:`M500 114V145H${x}V178`)+
-          reveal(true,box(x,y,m?158:255,m?65:102,name,detail,i===1?"blue":""));
+        const x=m?229:140+240*i, y=m?42+72*i:235;
+        out+=wire(m?`M89 130H117V${y}H144`:`M500 114V145H${x}V178`)+
+          reveal(true,box(x,y,m?158:210,m?56:102,name,detail,i===3?"blue":""));
       });
       return out;
     }
-    case 1:return flow(m,[["Reviewer","Mark facts and passages","pages"],["Held-out revision","Same inputs","folder"],["Paired drafts","Current and candidate","pages"]],["Define task","Run both"],"Flag ambiguity before seeing drafts",1);
-    case 2:return flow(m,[["Output","Schema and required fields","pages"],["Source IDs","Valid references","db"],["Case revision","All sources belong","check"]],["Validate","Verify"],"Only score outputs that pass",2,"good");
-    case 3: {
-      // Stack dimensions on phones to keep every score readable.
-      const rubric=[
-        ["Grounding and citation","Citations support all material claims","Supported, locator needs repair","Material claim lacks support"],
-        ["Coverage and abstention","Required facts in, unresolved flagged","Nonmaterial omission","Material miss or unjustified answer"],
-        ["Review burden","Normal review","Local edit or citation repair","Substantial reread or rewrite"]
-      ];
-      let out="";
-      if(!m) ["Score 2","Score 1","Score 0"].forEach((label,i)=>out+=text(326+268*i,40,label,"title "+["good","blue","stop"][i]));
-      rubric.forEach(([name,...scores],i)=>{
-        if(m){
-          const y=i*99;
-          out+=text(160,y+19,name,"title")+rule(`M12 ${y+97}H308`);
-          scores.forEach((v,j)=>out+=reveal(true,text(160,y+42+j*21,(2-j)+" · "+v,"small "+["good","blue","stop"][j])));
-        } else {
-          const y=53+85*i;
-          out+=rule(`M10 ${y}H990`);
-          const [first,second]=name.split(" and ");
-          out+=text(97,y+(second?37:49),first)+ (second?text(97,y+60,"and "+second):"");
-          scores.forEach((v,j)=>{
-            const x=326+268*j;
-            const split=v.length>26?v.lastIndexOf(" ",23):-1;
-            const color=["good","blue","stop"][j];
-            const phrase=split<0?text(x,y+49,v,color):
-              text(x,y+37,v.slice(0,split),color)+text(x,y+60,v.slice(split+1),color);
-            out+=reveal(true,phrase);
-          });
-        }
-      });
-      return out+mark(m?"M36 90h248":"M750 124H968","stop");
-    }
-    case 4:return rows(m,"Blind legal review",[
-      ["Shuffled pair","Draft A  /  Tie  /  Draft B"],
-      ["Two reviewers score a sample","Adjudicate material disagreements"],
-      ["Test model grader on held-out labels","Check human agreement before triage"]
+    case 1:return flow(m,[["Manifest","Marked facts and passages","pages"],["Held-out revision","Same question and files","folder"],["Paired drafts","Baseline and candidate","pages"]],["Freeze","Run both"],"Flag ambiguity before seeing drafts",1);
+    case 2:return flow(m,[["Results","Counts + schema","pages"],["Source IDs","Match the revision","db"],["Quoted span","Exact text at locator","check"]],["Validate","Verify"],"Only score outputs that pass",2,"good");
+    case 3:return rows(m,"Independent scores · 0–2",[
+      ["Grounding and citation","Unsupported claim → veto"],
+      ["Coverage and abstention","Required facts · unresolved roles"],
+      ["Review burden","Local edit or full rewrite?"]
     ]);
-    case 5:return flow(m,[["Retrieval","Required passages in top k","pages"],["Context packing","Found evidence kept","folder"],["Grounding","Claims follow from sources","check"]],["Pack","Write"],"Missing, cut or contradicted?",1);
+    case 4:return flow(m,[
+      ["Code","Reject invalid references","db"],
+      ["LLM judge","Flag unsupported claims","pages"],
+      ["Lawyer","A / tie / B · veto either","check"]
+    ],["Shuffled pair","Triage"],"Lawyers decide before seeing flags",2);
+    case 5:return rows(m,"Where did the evidence break?",[
+      ["OCR loss","On the scan, absent from text"],
+      ["Retrieval miss","In text, outside the top five"],
+      ["Context packing drop","In the top five, cut from input"],
+      ["Unsupported writing","Evidence intact, claim goes beyond it"]
+    ]);
     case 6:return rows(m,"Paired results by slice",[
-      ["Safety","Cases with unsupported material claims"],
+      ["Safety","Unsupported material claims"],
       ["False abstention","Refusals on answerable cases"],
       ["Review effort","Median review minutes"],
-      ["Time to reviewable draft","95th percentile"],
+      ["Receipt → reviewable draft","95th percentile"],
       ["Cost per completed case","Include retries"]
     ]);
+    case 7:return claimRecord(m);
+    case 8:return comparison(m,"Critical errors · 20 held-out cases",
+      ["Lawyer label","LLM flag","LLM clear"],[
+        ["Critical", "3", "1 missed"],
+        ["Noncritical", "2 false alarms", "14"]
+      ],"Sensitivity 3/4 · disagreement 3/20","stop");
+    case 9:return auditSample(m);
   }
 }
+
+function claimRecord(m) {
+  const x=m?160:500;
+  const fields=[
+    ["Claim","“B gave the statement.”"],
+    ["Quote","“B” · page 4, line 8"],
+    ["Verdict","Insufficient evidence"],
+    ["Expected","Abstain on who spoke"],
+    ["Severity","Critical · high confidence"]
+  ];
+  let out=text(x,m?26:34,"LLM record · draft A · revision 3","title")+
+    rect(m?8:124,m?43:51,m?304:752,194);
+  fields.forEach(([field,value],i)=>{
+    const y=(m?43:51)+i*39;
+    if(i)out+=rule(m?`M8 ${y}H312`:`M124 ${y}H876`);
+    out+=text(m?59:285,y+25,field,"small quiet")+
+      reveal(true,text(m?202:601,y+25,value,(m?"small ":"")+(i===2?"stop":"")));
+  });
+  return out+reveal(true,text(x,m?272:288,"Locator valid · send to a lawyer","title stop"));
+}
+
+// Keep the row label next to both values on small screens.
+function comparison(m,heading,columns,data,foot,tone) {
+  const x=m?160:500, xs=m?[59,166,264]:[213,525,797];
+  let out=text(x,m?26:34,heading,"title");
+  columns.forEach((v,j)=>out+=text(xs[j],m?66:81,v,"small quiet"));
+  const top=m?81:96, stride=(m?156:148)/data.length;
+  data.forEach((row,i)=>{
+    const y=top+i*stride;
+    out+=rule(m?`M9 ${y}H311`:`M75 ${y}H925`);
+    row.forEach((v,j)=>{
+      // In the calibration matrix only the off-diagonal counts are errors.
+      const highlight=tone==="stop" ? j>0 && j!==i+1 : j===2;
+      out+=reveal(j>0,text(xs[j],y+stride/2+6,v,(m?"small ":"title ")+(highlight?tone:"")));
+    });
+  });
+  return out+reveal(true,group(tone,rect(m?9:151,m?244:255,m?302:698,44,"focus")+
+    text(x,m?271:284,foot,m?"":"title")));
+}
+
+function auditSample(m) {
+  const x=m?160:500, dx=m?77:220;
+  let out=text(x,m?26:34,"Replay the routing rule · 20 cases","title");
+  for(const side of [-1,1]){
+    const a=x+side*dx, risk=side<0;
+    out+=box(a,m?82:96,m?143:348,m?62:76,risk?"6 mandatory":"14 stable",risk?"5 flags + 1 flip":"Sample 4","blue")+
+      wire(`M${a} ${m?114:136}v16H${x+side*54}v22`);
+  }
+  return out+reveal(true,box(x,m?190:209,m?290:550,m?68:62,"10 of 20 routed to lawyers","Simulated load · all 20 labeled","blue"))+
+    reveal(true,text(x,m?256:272,"1 false negative in the sample","title stop")+
+      text(x,m?280:299,"Both orders missed the role error","small stop"));
+}
+
 // Hold capacity fixed and show which lines survive into each prompt.
 function packing(m) {
   const x=m?160:500, gap=m?76:237;
@@ -367,7 +488,38 @@ function packing(m) {
   return out;
 }
 
+// The packer is the only change. The second line of the source is the
+// same B that appears on its own in the failed candidate's prompt.
+function repairedPair(m) {
+  const x=m?160:500;
+  let out=text(x,m?26:34,"Revision 3 · page 4 · lines 7–8","title")+
+    text(x,m?55:70,"“Recorded by” / “B”","good");
+  for(const side of [-1,1]){
+    const fixed=side>0, a=x+side*(m?77:230), tone=fixed?"good":"stop";
+    const w=m?144:362, y=m?107:123;
+    out+=text(a,y-13,fixed?"Fixed packer":"Failed packer","title")+
+      group(tone,rect(a-w/2,y,w,72,"focus",5)+rule(`M${a-w/2} ${y+36}h${w}`)+
+        text(a,y+24,fixed?"Recorded by":"B")+text(a,y+59,fixed?"B":"Other account"))+
+      wire(`M${a} ${y+74}v25`,tone)+
+      reveal(true,text(a,y+121,fixed?"B recorded it.":"B gave it.","title "+tone));
+  }
+  return out+reveal(true,text(x,m?274:293,"Speaker unknown · abstain on who spoke","small blue"));
+}
+
 function veto(s,m) {
+  if(s===4)return repairedPair(m);
+  if(s===5)return comparison(m,"12 cases · lawyer-verified answers",
+    ["Slice","Failed","Fixed"],[
+      ["Long files","3/4","4/4"],
+      ["Noisy scans","2/4","3/4"],
+      ["Conflicts","4/4 abstain","4/4 abstain"]
+    ],"Supported roles rise from 5/8 to 7/8","good");
+  if(s===6)return comparison(m,"12 cases · total effort and spend",
+    ["Measure","Failed","Fixed"],[
+      ["Lawyer time","108 min","96 min"],
+      ["Model cost","$12.00","$12.60"],
+      ["Per case","$1.00","$1.05"]
+    ],"Retries and both judge orders included","blue");
   if(s===1)return packing(m);
   if(s===3){
     const x=m?160:500;
@@ -384,17 +536,18 @@ function veto(s,m) {
   }
   const x=m?160:500;
   let out=text(x,35,"One case · one required passage","title");
-  const xs=m?[60,160,260]:[312,592,871];
+  const xs=m?[46,140,253]:[312,592,871];
+  const widths=m?[72,72,111]:[178,178,178];
   ["Top 5","Prompt","Draft"].forEach((name,i)=>out+=text(xs[i],m?67:81,name,"label quiet"));
   for(const i of [0,1]){
     const y=m?116+i*89:130+i*82;
     out+=text(m?x:98,m?y-23:y+6,i?"Candidate":"Baseline",m?"small":"title");
-    const items=["1/1",s?(i?"Cut":"Kept"):"—",s&&i?"Claim":"—"];
+    const items=["1/1",s?(i?"Cut":"Kept"):"—",s?(i?"Gave":"Recorded"):"—"];
     items.forEach((v,j)=>{
       const color=v==="—"?"":i&&j?"stop":"good";
-      const w=m?78:178;
+      const w=widths[j];
       if(j) {
-        const d=`M${xs[j-1]+w/2+1} ${y}H${xs[j]-w/2-5}`;
+        const d=`M${xs[j-1]+widths[j-1]/2+1} ${y}H${xs[j]-w/2-5}`;
         out+=wire(d,color||"quiet",j===s&&i===1);
       }
       const field=group(color,rect(xs[j]-w/2,y-(m?18:27),w,m?36:54,color?"focus":"frame",6)+text(xs[j],y+6,v,"title"));
@@ -403,7 +556,7 @@ function veto(s,m) {
   }
   const result=s?"Grounding 0 · release veto":"Recall@5 · 1/1 for both";
   return out+reveal(true,text(x,m?267:295,result,s?"title stop":"title good"))+
-    (s?mark(m?"M122 230h76":"M502 246h180","stop"):"");
+    (s?mark(m?"M104 230h72":"M502 246h180","stop"):"");
 }
 function rollout(s,m) {
   const x=m?160:500;
@@ -415,7 +568,7 @@ function rollout(s,m) {
     out+=wire(m?`M${x+side*dx} 76V88H${x+side*40}v18`:
       `M${x+side*dx} 105V124H${x+side*82}v14`,"blue",s<=1);
   }
-  out+=reveal(s===1,box(x,m?137:177,m?230:380,m?54:68,"Reviewer","Evidence and disagreements",s===1?"blue":""));
+  out+=reveal(s===1,box(x,m?137:177,m?230:380,m?54:68,"Reviewer","Gaps and disagreements",s===1?"blue":""));
   for(const i of [0,1]){
     const side=i?1:-1;
     const on=s===i+2;
@@ -425,7 +578,7 @@ function rollout(s,m) {
       `M${x+side*104} 213v33H${a}v10`,color||"quiet",on)+
       text(m?a+side*28:a+side*42,m?210:239,i?"Pass":"Fail",color||"quiet")+
       reveal(on,box(a,m?258:287,m?146:375,m?56:54,i?"Start small":"Keep current",
-        i?(m?"Queue + review":"Watch queue and review effort"):(m?"Replay revision":"Replay the same revision"),color));
+        i?(m?"Age + effort":"Queue age + review effort"):(m?"Replay revision":"Replay the same revision"),color));
   }
   return out;
 }

@@ -147,3 +147,22 @@ kbd {display:inline-block; border:1px solid var(--line); padding:1px 5px; border
 @media(max-width:760px) and (max-height:780px) {
   #drawing {max-height:clamp(258px,calc(100svh - 410px),370px)}
 }
+#drawing .window {fill:none; stroke:var(--muted); stroke-dasharray:5 4}
+.constraint {fill:var(--red)}
+@media (prefers-reduced-motion:no-preference) {
+  .motion .constraint {animation:compare .75s ease-out both; transform-box:fill-box; transform-origin:left}
+}
+/* Ten targets need a full row on a phone. */
+@media(max-width:760px) {
+  #controls {grid-template-columns:42px 1fr 42px auto; grid-template-rows:32px 44px; margin-top:2px}
+  #progress {grid-column:1/-1; grid-row:1}
+  #prev,#next,#replay,#counter {grid-row:2}
+  #replay {grid-column:1}
+  #drawing {max-height:clamp(250px,calc(100svh - 450px),390px)}
+  #sources {gap:12px}
+}
+@media(max-width:760px) and (max-height:680px) {
+  main {padding-block:4px}
+  footer {padding-block:4px}
+  h1 {font-size:1.36rem}
+}

@@ -198,3 +198,20 @@ a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px }
 .eval-rubric dt { font-weight: 700; margin-block-start: .65rem; }
 .eval-rubric dd { margin-inline-start: 0; }
 @media print { .eval-rubric { border-color: #777; } .eval-rubric dt { break-after: avoid; } }
+
+header nav {font: 550 .94rem/1.85 system-ui, sans-serif}
+:target {scroll-margin-top:1.25rem}
+.example strong {scroll-margin-top:9rem}
+.example strong a {color:inherit; text-decoration-color:#97b6ab; text-decoration-thickness:1px}
+.example:has(:target) {border-color:var(--green)}
+@media screen and (max-width:43rem) {
+  .example strong {scroll-margin-top:min(73vw,19rem)}
+}
+@media print {
+  .example strong a {text-decoration:none}
+  .eval-rubric h3 {break-after:avoid}
+}
+.example .talk-frame {display:block; text-align:center; font:550 .8rem/1.5 system-ui,sans-serif}
+.example .talk-frame span {display:inline-block; margin-top:.45rem; text-decoration:underline}
+.example .talk-frame:hover span {text-decoration-thickness:2px}
+@media print { .example .talk-frame span {display:none} }

@@ -1,8 +1,8 @@
 # STC Legal AI
 
-## [Operating and evaluating STC Legal AI](presentation.html)
+## [STC Legal AI · Ingestion under load](presentation.html)
 
-The offline presentation follows the [written retrospective](retrospective.html) through seven scenes. Jump to [cloud architecture](presentation.html#cloud), [recovery and capacity](presentation.html#recovery), [ChatOps](presentation.html#chatops), [lawyer review](presentation.html#review), [evaluation](presentation.html#evaluation), [the synthetic comparison](presentation.html#veto) or [rollout](presentation.html#rollout). Each step links to its source and identifies the status of the evidence.
+The offline presentation follows the [written retrospective](retrospective.html) through seven scenes and 44 steps. Jump to [case ingestion](presentation.html#cloud), [recovery and capacity](presentation.html#recovery), [queue operations](presentation.html#chatops), [lawyer review](presentation.html#review), [paired replay](presentation.html#evaluation), [the synthetic comparison](presentation.html#veto) or [rollout](presentation.html#rollout). Each step links to its source and identifies the status of the evidence.
 
 Use the arrow keys, Page Up and Page Down, buttons or horizontal swipes to step. Press 1–7 to select a scene, R to replay a transition or Shift+R to restart the scene. The Scenes menu also offers restart. Home and End jump to the first and last steps. Every step has a shareable URL, such as [the packing comparison](presentation.html#veto/2). The presentation never advances by itself and respects reduced motion.
 

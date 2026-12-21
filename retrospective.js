@@ -1,6 +1,20 @@
 // Each figure has a complete still ("s") for paper and readers without scripts.
 // Only the reader can start playback. Leaving the figure always pauses it.
 (() => {
+  // Article frames sometimes expand one step of the talk into several views.
+  const talkFrames = {
+    cloud: ["cloud/2", "cloud/3", "cloud/4"],
+    receipt: ["cloud/5", "cloud/6", "cloud/7"],
+    dispatch: ["cloud/8", "cloud/9", "cloud/9"],
+    retry: ["recovery", "recovery/2", "recovery/2", "recovery/3"],
+    quota: ["recovery/4", "recovery/4", "recovery/5", "recovery/5"],
+    pools: ["recovery/6", "recovery/8", "recovery/9"],
+    capacity: ["recovery/10", "recovery/10", "chatops"],
+    ops: ["chatops/3", "chatops/4", "chatops/5"],
+    review: ["review", "review/2", "review/3", "review/3"],
+    context: ["evaluation/6", "veto/2", "veto/2"],
+    audit: ["evaluation", "evaluation/7", "veto/3"]
+  };
   let playing;
   const observer = new IntersectionObserver(entries => {
     for (const entry of entries) {
@@ -13,6 +27,13 @@
   window.addEventListener("beforeprint", () => playing?.pause());
 
   for (const figure of document.querySelectorAll(".example")) {
+    const drawing = figure.querySelector("svg");
+    const link = document.createElement("a");
+    link.className = "talk-frame";
+    const label = document.createElement("span");
+    label.textContent = "Open this step in the talk →";
+    drawing.replaceWith(link);
+    link.append(drawing, label);
     const caption = figure.querySelector("figcaption");
     const list = caption.querySelector("ol");
     const steps = [...list.children];
@@ -46,6 +67,7 @@
     function show(next, autoplay = false) {
       if (next !== step) figure.classList.add("moving");
       step = next;
+      link.href = "presentation.html#" + talkFrames[figure.dataset.example][step - 1];
       figure.dataset.step = step;
       for (const layer of layers) {
         layer.classList.toggle("on", layer.dataset.at.split(" ").includes(String(step)));
