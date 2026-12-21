@@ -1,0 +1,22 @@
+* {box-sizing:border-box}
+body {margin:auto; max-width:46rem; padding:2rem 5% 6rem; box-sizing:content-box; background:#faf9f5; color:#182f42; font:1rem/1.55 system-ui; overflow-wrap:anywhere}
+a,summary {color:#174ca6; text-underline-offset:.22em}
+nav,.sources {display:flex; flex-wrap:wrap; gap:.6rem 1rem; margin-top:1.6rem}
+h1,h2,h3 {line-height:1.12; letter-spacing:-.035em; text-wrap:balance}
+h1 {font:normal clamp(2.6rem,8vw,5rem)/1 Georgia; margin:3rem 0 1rem}
+h2 {border-top:4px solid; padding-top:1rem; margin-top:4rem; font-size:2rem}
+h3 {margin:.4rem 0 1.4rem; font-size:1.55rem}
+article {border-top:1px solid #ccd3d4; margin-top:2.5rem; padding-top:1.6rem}
+article>a,.sources,footer,summary {font-size:.88rem; font-weight:550}
+aside {margin:1.3rem 0; scroll-margin-top:2rem}
+aside:target {background:#fff0bc; outline:6px solid #fff0bc}
+p {font:1.22rem/1.62 Georgia,serif; margin:0 0 .35rem}
+footer {float:left; margin-right:1rem}
+footer a {color:#256254}
+summary {cursor:pointer; padding-bottom:.4rem; width:fit-content; margin-left:auto}
+form {clear:both; background:#eaf0f6; padding:1rem; border-radius:.6rem}
+textarea,button,pre {display:block; font:inherit; padding:.6rem; margin:.8rem 0; border-radius:.3rem; border:1px solid}
+textarea {width:100%; resize:vertical}
+button {cursor:pointer; background:#174ca6; color:white}
+pre {white-space:pre-wrap; background:white; font: .9rem/1.5 monospace}
+@media(max-width:32rem){footer{float:none} summary{margin:0; padding:.5rem 0}}
