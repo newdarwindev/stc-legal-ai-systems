@@ -28,7 +28,7 @@ const icons={
 };
 function iconFor(key){
   for(const [icon,keys] of Object.entries({
-    store:"pg s3 index log",api:"api call model",screen:"ui",read:"ocr span",list:"facts queue outbox rank plan pack",
+    store:"pg s3 index log",api:"api call model",screen:"ui",read:"cv ocr span",list:"facts queue outbox rank plan pack",
     check:"scope gate review check",hold:"hold",search:"match search exact bench",
     page:"scan file draft export prompt section form"
   })) if(keys.split(" ").includes(key))return icon;
@@ -238,6 +238,28 @@ function sourceLink(ref,link=document.createElement("a")){
   link.rel="noopener noreferrer";
   return link;
 }
+// Keep the disclosure open across beats without adding history or changing depth.
+const opsPanel=document.createElement("details");
+opsPanel.id="production";
+opsPanel.innerHTML=`
+  <summary aria-keyshortcuts="O"><kbd>O</kbd> Production · <span></span></summary>
+  <div class="label">Proposed · synthetic example</div>
+  <p data-part="mechanism"></p>
+  <p data-part="failure"></p>
+  <div id="tool-refs" aria-label="Tool documentation"></div>`;
+$("qa").append(opsPanel);
+$("guide").querySelector("dl").insertAdjacentHTML("beforeend",
+  "<dt>O</dt><dd>Expand or collapse production notes in Q&amp;A. The notes follow the current beat.</dd>");
+function renderProduction(hash){
+  const id=hash.slice(1);
+  const note=production[id];
+  opsPanel.querySelector("summary span").textContent=note.title;
+  for(const p of opsPanel.querySelectorAll("[data-part]")){
+    p.dataset.paragraph=id+"-"+p.dataset.part;
+    p.textContent=note.paragraphs[p.dataset.part];
+  }
+  $("tool-refs").replaceChildren(...note.refs.map(ref=>sourceLink(ref)));
+}
 function render(index,preview=false,play=false){
   const frame=frames[index], {act,i,j}=frame;
   const prior=frames[active];
@@ -254,6 +276,7 @@ function render(index,preview=false,play=false){
   $("spoken").textContent=frame.story;
   $("question").textContent=frame.question;
   $("answer").textContent=frame.answer;
+  renderProduction(frame.hash);
   $("reported").textContent=act.reported;
   $("limits").textContent=act.limits;
   $("citations").replaceChildren(...act.refs.map(ref=>sourceLink(ref)));
@@ -385,6 +408,7 @@ addEventListener("keydown",e=>{
   if(slider&&key==="escape")$("deck").focus();
   else if(key==="?")$("guide").showModal();
   else if("sdqe01".includes(key)&&key.length===1)setLayers(key);
+  else if(key==="o"&&layers.has("q"))opsPanel.open=!opsPanel.open;
   else if(key==="t")scrub.focus();
   else if(key==="escape")setDepth(0);
   else if(key==="f")$("cycle").click();
@@ -400,7 +424,7 @@ addEventListener("keydown",e=>{
 });
 let swipe;
 $("scene").onpointerdown=e=>{
-  swipe=e.isPrimary&&e.pointerType==="touch"&&!e.target.closest("button,a")?e:null;
+  swipe=e.isPrimary&&e.pointerType==="touch"&&!e.target.closest("button,a,summary")?e:null;
 };
 $("scene").onpointercancel=()=>{swipe=null};
 $("scene").onpointerup=e=>{
