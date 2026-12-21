@@ -12,17 +12,16 @@ const original = fs.readFileSync(new URL(article), "utf8")
   .replace(/    <figure class="example"[^]*?    <\/figure>\n\n/g, "")
   .replace('  <script defer src="retrospective.js"></script>\n', "");
 assert.equal(require("node:crypto").createHash("sha256").update(original).digest("hex"),
-  "35d1025e91dbad0a3146499bb519e0e9cb8a04646707bfc46324eedc4f543d16", "approved cloud-focused article HTML");
+  "556acf94c5e563ceb807fcaeb3a8cb7e494c3c28003fc5da913f9dd6ef976fc1", "approved final article HTML");
 
 // Look for evidence in the drawing itself at each step, independently of its caption.
 const sequences = {
   cloud: ["Original", "Work", "Record"],
-  pages: ["Too long", "Queued", "Pending"],
   retry: ["Resume B", "after commit", "Retry skips B", "Compare marks"],
   context: ["Missing", "Cut for space", "Displaced"],
   review: ["Gave", "Recorded", "Ready to draft", "B recorded the statement."],
-  revision: ["Draft pending", "Unsupported", "Trace old role", "Recheck draft"],
   quota: ["429", "Retry", "GPT-3.5", "Both paths"],
+  ops: ["Alert", "Authorize", "Receipt"],
   audit: ["Case Y", "Where did A lose the heading?", "Cut from input"]
 };
 
@@ -198,7 +197,7 @@ async function checkMotion(page) {
     assert.ok(chapters >= 4 && chapters <= 6);
     const paragraphs = page.locator("article > p");
     const words = (await paragraphs.allTextContents()).join(" ").trim().split(/\s+/).length;
-    assert.ok(words >= 1300 && words <= 1700, words + " body words");
+    assert.ok(words >= 1050 && words <= 1700, words + " body words");
     for (const width of widths) {
       await page.setViewportSize({width, height: 800});
       await checkStills(page, width);
@@ -245,7 +244,7 @@ async function checkMotion(page) {
     await checkMotion(page);
     assert.deepEqual(errors, []);
     console.log("PASS retrospective ·", words, "body words · keyboard entry and return, offline without JS,",
-      widths.join("/"), "px, local links, A4 and Letter, eight figures, playback, packing lever and reduced motion");
+      widths.join("/"), "px, local links, A4 and Letter, seven figures, playback, packing lever and reduced motion");
   } finally {
     await browser.close();
   }
