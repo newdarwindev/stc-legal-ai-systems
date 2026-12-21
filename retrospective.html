@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="author" content="Stefan Novak">
+  <title>From 10,000 pages of evidence to a working draft · STC Legal AI</title>
+  <link rel="stylesheet" href="retrospective.css">
+</head>
+<body>
+<main>
+  <article>
+    <header>
+      <h1>From 10,000 pages of evidence to a working draft</h1>
+      <p class="deck">At STC Legal AI, a spreadsheet gave lawyers a way to catch errors that fluent prose could hide.</p>
+      <p class="byline">Stefan Novak · STC Legal AI · 2022–23</p>
+    </header>
+
+    <p>The software could spell a name perfectly and still put that person on the wrong side of a conversation. I saw it assign people the wrong roles in criminal case files at STC Legal AI.</p>
+
+    <p>Take a hypothetical statement. One person gives it, another records it and a third is mentioned in it. All three names belong in a search for people in that document. Only one belongs at the beginning of a sentence that ends with “gave a statement.”</p>
+
+    <p>I was the sole engineer on the project. The lawyers I built it for worked through Ukrainian case files that could run to more than 10,000 pages. They needed to establish who did what and when, put events in order and use that account to prepare documents. A mistake about a participant could make a perfectly orderly chronology an account of the wrong person’s actions.</p>
+
+    <p>In a spreadsheet of facts, a lawyer could look at a name and a role separately. In a paragraph, the same two pieces of information were already bound together by a verb. The engineering problem was how to get from thousands of scanned pages to those two adjacent cells without losing what connected them.</p>
+
+    <h2>What the page held together</h2>
+
+    <p>The files arrived as PDFs and photographs. Some were poor copies. Printed Ukrainian text shared the page with handwritten marks, stamps, signatures and tables. Even a clean transcription of the words in a table can be hard to read once the columns have disappeared. Which heading went with which name?</p>
+
+    <p>I split the material by document and processed it page by page, using OpenCV to prepare the images and PaddleOCR for optical character recognition. The OCR made mistakes in names and dates. I also had to contend with duplicates and pages out of order, problems that could change the meaning of text that had come through intact.</p>
+
+    <p>A page break is an awkward place to divide up a record. A heading can govern several pages, and a signature at the end can help explain the text that precedes it. Yet the page was small enough to process on its own and familiar enough for a lawyer to find in the original. Keeping the document as a larger unit gave those individual pages a place in a sequence.</p>
+
+    <p>I used the GPT-3 family early in the project. Looking back at what was practical in 2022, even a clean, correctly ordered transcript would have left a considerable problem. A fraction of a large case could fill the model’s context window, the space shared by the input and the answer. And every time the model read the same material again, there was a cost. The application needed to keep what it had already worked out.</p>
+
+    <h2>Hours of work between requests</h2>
+
+    <p>Several hours was an acceptable wait for a batch of a hundred pages. That estimate came from what the lawyers could tolerate. It says nothing about measured performance, and certainly no one should have to keep a browser tab open that long.</p>
+
+    <p>I ran the application on AWS EC2 with Docker Compose. The original files lived in S3. Redis and Celery let workers take on the page processing in the background, and I stored structured facts in PostgreSQL. A lawyer’s time at the computer and the time it took to read a case could run on different schedules.</p>
+
+    <p>Suppose work stops halfway through a document. What can the lawyer safely infer from a gap in the chronology? Perhaps the file says nothing about the intervening weeks. Perhaps the software never read the pages that covered them. A queue can be empty in either situation.</p>
+
+    <p>The precise recovery steps are uncertain. In one reconstruction, PostgreSQL keeps a durable record of the pages expected for each version of a document. Each background job refers to one of those pages. A worker saves its result and marks the page complete in the same transaction. If it stops just after that write, another worker can pick up the same job, see the result and leave it alone. If it stops earlier, the page still shows as unfinished and can be queued again. The lawyer could see which pages were missing, even if the last page finished first.</p>
+
+    <p>That would keep a retried job from adding a second result. It would do little about a duplicate already in the file. Two scans might be copies of the same statement, and a mark on one copy might matter. A reviewer needs to know where both came from before deciding what to count once.</p>
+
+    <h2>Finding the passage that matters</h2>
+
+    <p>Repetition also complicates search. A name can recur in document after document precisely because people keep referring to an earlier statement. Summarize every mention and the repetition alone can give a secondhand account a great deal of weight.</p>
+
+    <p>I used a hierarchy of summaries, from individual documents up to the case as a whole, alongside semantic search. A lawyer could start with the broad outline and read further into the parts that mattered. Search could bring together passages about the same event even when the wording differed. Both ways of reading a file save space by leaving things out.</p>
+
+    <p>Go back to the three names. A summary can quite reasonably leave out who recorded the statement. A search for that person can turn up the right page, yet the excerpt that fits into the model’s remaining space might start just below the heading that explains the role. Widen every excerpt and fewer documents fit. One of the documents pushed out might be the one that calls the whole account into question.</p>
+
+    <p>A separate record of facts in PostgreSQL gave the application a way to hold on to a distinction that might otherwise disappear each time the same material was condensed. It also gave a lawyer a place to correct it.</p>
+
+    <h2>Before the first sentence</h2>
+
+    <p>I attached a confidence score to each field. That let a lawyer see where the software was uncertain, down to a single value. A high score could still accompany a mistake. The decision about which facts to use belonged to the lawyer, who could correct the values and approve them before the system generated a draft.</p>
+
+    <p>The reviewed facts were available as structured JSON and as spreadsheets. Read down a column of names and it’s possible to spot two spellings of the same name. Read a chronology and events buried in different documents appear next to each other for the first time. The same body of work could now serve a lawyer checking the file and one preparing a document from it.</p>
+
+    <p>I used Jinja2 for templates and python-docx to produce Word documents. A template could put an approved name in the right place on the page. The harder part was preserving its meaning in the generated prose around it. I saw hallucinations in the model output. Even after a lawyer had checked every field, there was still the matter of what the draft said those people had done.</p>
+
+    <p>The exact links between the original drafts and their sources are uncertain. In a rebuild today, each exported section would carry references to the approved facts it used and, through them, to the relevant passages on the original pages. That trail could be followed in reverse, too. A change to a participant’s role would identify which sections needed another look, including those that used a summary written before the correction.</p>
+
+    <h2>What daily use established</h2>
+
+    <p>By the end of 2023, 6–15 lawyers were using the system daily in production. A small group could generate a substantial amount of model traffic. Each new case brought its own volume of pages, and a single document could contribute to several kinds of output.</p>
+
+    <p>I ran into rate limits and cost constraints. Beyond the provider’s quota, starting more workers would just leave more requests waiting for a turn. In 2023 I routed routine work to GPT-3.5 and reserved GPT-4 for more complex tasks. I tracked token use by case, so the many small requests that looked cheap in isolation could be counted together. There’s no reliable figure for how much the routing saved.</p>
+
+    <p>Today it would be useful to track how long the oldest page had been waiting and how often the provider was turning requests away. But even a perfect record of how long it took to deliver a draft would stop just as the lawyer started reading it.</p>
+
+    <p>A fair comparison of the two models could start with whole cases set aside before tuning, so pages from the same file never appear on both sides of the test. Each model would get the same reviewed facts and passages. Lawyers could mark unsupported claims, correct the drafts and record how much time they spent finding the evidence again. A cheaper draft that sends its reader back through the file has moved a cost somewhere the token count can’t see.</p>
+
+    <p>To understand a wrong role, it would help to record which passages search found and which actually reached the model. Comparing both sets with the passages a lawyer marked would show how often the crucial line was lost in search and how often it was cut for space. If the line was cut for space, one experiment would keep a table heading with its rows whenever an excerpt crossed a page break. The tradeoff would show up in the other evidence displaced by the longer excerpts.</p>
+
+    <p>One test of the whole system would start back in the spreadsheet. Change one person’s role and follow the correction through the chronology and the draft. How much of the file does a lawyer have to read again to be sure the old mistake is gone? For someone who started with 10,000 pages, that second reading is the one the software ought to make short.</p>
+  </article>
+  <footer aria-label="Source notes">
+    <h2>Source notes</h2>
+    <p>Stefan Novak’s recollections cover the <a href="archive/v4-public.pdf#page=1">workload and team size</a>, <a href="archive/v7-public.pdf#page=3">background processing</a>, <a href="archive/v8-public.pdf#page=11">production experience</a> and <a href="archive/v7-public.pdf#page=11">model costs</a>. The companion records the <a href="companion.html#p-doc-draft-account">review and rendering tools</a>. The <a href="archive/v12-public.pdf#page=6">correction workflow</a> and <a href="archive/v12-public.pdf#page=10">evaluation plan</a> are later proposals.</p>
+    <p>OpenAI’s March 2023 announcements for the <a href="https://openai.com/index/introducing-chatgpt-and-whisper-apis/">GPT-3.5 Turbo API</a> and <a href="https://openai.com/index/gpt-4-research/">GPT-4</a> give the public timeline. The exact rollout dates at STC are unknown.</p>
+    <nav aria-label="More on STC Legal AI"><a href="index.html">Technical whiteboard</a> · <a href="companion.html">Written companion</a></nav>
+  </footer>
+</main>
+</body>
+</html>
