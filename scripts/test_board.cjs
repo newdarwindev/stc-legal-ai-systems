@@ -31,6 +31,28 @@ const routes=anchors.document.slides.flatMap((id,i)=>
     const issues=[];
     for(const [width,height] of [[320,700],[390,844],[1366,768]]){
       await page.setViewportSize({width,height});
+      await page.goto(base);
+      await page.reload();
+      assert.ok(await page.isVisible("#story"));
+      for(const [pivot,beat] of [[1,11],[2,12],[0,0]]){
+        const button=page.locator("#pivots button").nth(pivot);
+        if(pivot===1)await button.click();
+        else if(pivot===2){await button.focus();await key("Enter")}
+        else await key("6");
+        await at(beat);
+        assert.equal(await button.getAttribute("aria-current"),"step");
+        assert.match(await text("alternative"),/^If /);
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      }
+      await page.click("#drill");
+      assert.ok(await page.isHidden("#story"));
+      assert.ok(await page.isVisible("#graph"));
+      await key("7");
+      await at(11);
+      assert.match(await text("claim"),/cites the receipt/);
+      await key("8");
+      await at(12);
+      assert.match(await text("reason"),/before generation/);
       for(const [i,hash] of routes.entries()){
         await page.goto(base+hash);
         await page.reload();

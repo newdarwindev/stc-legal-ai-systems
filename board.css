@@ -82,7 +82,6 @@ h2{font-size:clamp(20px,1.6vw,27px);line-height:1.2;letter-spacing:-.025em;margi
 #evidence p{font-size:15px;margin:5px 0 14px}
 #citations{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:14px}
 #workspace.reading{display:block;max-width:850px;margin:4vh auto}
-.reading #story p{font-size:clamp(21px,2.1vw,34px);line-height:1.55}
 footer{justify-content:space-between;gap:4px 14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:10px}
 footer a,footer button{color:inherit;font-size:inherit}
 footer div+div{display:flex;align-items:center;gap:18px}
@@ -123,7 +122,7 @@ pre{font:13px var(--mono);white-space:pre-wrap}
 @media(max-width:960px){
   #deck{padding-inline:18px}header{min-height:60px}.brand span{display:none}
   #workspace{grid-template-columns:1fr}#notes{grid-template-columns:1fr 1fr}#notes>*:only-child,.reading #notes{display:block}
-  #notes #story,#notes #evidence,.reading #notes>*{grid-column:1/-1}
+  #notes #evidence,.reading #notes>*{grid-column:1/-1}
   .reading #notes>*{margin-block:15px}
   #graph{height:300px}
 }
@@ -210,3 +209,26 @@ pre{font:13px var(--mono);white-space:pre-wrap}
 #tool-refs:not(:empty){display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:14px}
 
 #production .production-comment{margin-top:12px;font-size:14px}
+
+#story{padding:10px 0 14px}
+#pivots,.story-end{display:flex;align-items:center;gap:6px}
+#pivots{margin:6px 0 16px;counter-reset:pivot}
+#pivots button{flex:1;background:#e7edf4;min-height:44px;counter-increment:pivot}
+#pivots button:before{content:"0" counter(pivot) "  ";font:13px var(--mono)}
+#pivots [aria-current]{background:var(--ink);color:white;outline:2px solid transparent}
+#pivots button:focus-visible{outline:3px solid #c6780c}
+#spoken{max-width:82ch}
+#claim{font:clamp(26px,3vw,42px)/1.1 Georgia,serif}
+#reason,#alternative{font-size:clamp(16px,1.4vw,20px);line-height:1.5}
+#alternative{color:var(--teal);font-weight:550}
+.story-end{justify-content:space-between;margin-top:10px;font-size:13px;color:var(--muted)}
+#drill{background:var(--blue);color:white;min-height:44px}
+@media(max-width:480px){
+  #pivots button{padding:4px;font-size:13px}
+  #pivots button:before{display:block;font-size:11px}
+}
+@media(min-width:961px){
+  #spoken{display:grid;grid-template-columns:2.4fr 1fr;column-gap:5%;max-width:none}
+  #claim{grid-column:1/-1}
+  #alternative{border-left:2px solid var(--teal);padding-left:20px;align-self:start}
+}

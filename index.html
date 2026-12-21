@@ -34,6 +34,14 @@
       <button id="more" aria-label="Sources, previous board and feedback" aria-haspopup="dialog">•••</button>
     </div>
   </header>
+  <section id="story" hidden aria-label="Development story">
+    <div class="label">A year of development · Synthetic case<button id="solo" aria-keyshortcuts="1">Solo <kbd>1</kbd></button></div>
+    <nav id="pivots" aria-label="Three decisions"></nav>
+    <div id="spoken" aria-live="polite" aria-atomic="true">
+      <h2 id="claim"></h2><p id="reason"></p><p id="alternative"></p>
+    </div>
+    <div class="story-end">Reconstructed sequence · Keys 6 / 7 / 8<button id="drill">Explore trace ↓</button></div>
+  </section>
   <nav id="acts" aria-label="Acts"></nav>
   <article id="scene">
     <div class="eyebrow"><span id="era"></span> <span id="step"></span></div>
@@ -68,13 +76,12 @@
         </div>
       </section>
       <div id="notes">
-        <section id="story" hidden><div class="label">Walkthrough · proposed design <button id="solo" aria-keyshortcuts="1">Solo <kbd>1</kbd></button></div><p id="spoken"></p></section>
         <section id="receipt">
           <div class="label"><span id="paper-title"></span><span>Synthetic</span></div>
           <div id="sample"></div>
           <strong id="result" role="status"></strong>
         </section>
-        <section id="qa"><div class="label">Interview question</div><h2 id="question"></h2><p id="answer"></p></section>
+        <section id="qa"><div class="label">Interview question</div><h2 id="question"></h2><p id="answer"></p><details><summary>Design notes</summary><p id="beat-note"></p></details></section>
         <section id="evidence" hidden><div class="label">Owner-reported · 2022–23</div><p id="reported"></p><div class="label">Reconstruction</div><p id="limits"></p><div id="citations"></div></section>
         <button id="resume" hidden>Restore diagram and Q&amp;A (0)</button>
       </div>
@@ -95,6 +102,7 @@
   <form method="dialog"><button autofocus>Close</button></form>
   <h2 id="guide-title">Keyboard controls</h2>
   <dl>
+    <dt>6 7 8</dt><dd>Open the scan, fact or draft decision. Explore trace returns to its technical beat.</dd>
     <dt>S D Q E</dt><dd>Toggle Story, Diagram, Q&amp;A or Evidence independently.</dd>
     <dt>1 / 0</dt><dd>Story only / restore interview view.</dd>
     <dt>← →</dt><dd>Step. Page Up, Page Down and swipes work too. Home / End jump to either end.</dd>
