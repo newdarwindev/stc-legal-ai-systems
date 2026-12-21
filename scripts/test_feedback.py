@@ -47,6 +47,26 @@ class Collection(unittest.TestCase):
             with self.assertRaises(ValueError):
                 collect(self.root)
 
+    def test_paragraphs(self):
+        path = self.root/'anchors.json'
+        catalog = json.loads(path.read_text())
+        ids = catalog['paragraphs']
+        for target in ids:
+            self.record['anchor'] = {'type':'paragraph', 'id':target}
+            self.write()
+            self.assertEqual(json.loads(collect(self.root))['comments'][0]['anchor'], self.record['anchor'])
+        for kind, target in [('paragraph','doc-intake'), ('paragraph','p-unknown'),
+                             ('slide',ids[0]), ('paragraph','#'+ids[0])]:
+            self.record['anchor'] = {'type':kind, 'id':target}
+            self.write()
+            with self.assertRaises(ValueError):
+                collect(self.root)
+        self.file.unlink()
+        for extra in [ids[0], 'bad id', 42]:
+            path.write_text(json.dumps(dict(catalog, paragraphs=ids+[extra])))
+            with self.assertRaisesRegex(ValueError, 'paragraph catalog'):
+                collect(self.root)
+
     def test_out_of_catalog(self):
         self.record['anchor']={"type":"transition","id":"s02--s02"}
         self.write()

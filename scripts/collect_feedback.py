@@ -20,6 +20,12 @@ def collect(root):
     allowed = {"slide": set(anchors["slides"]), "transition": set(anchors["transitions"])}
     for kind in allowed:
         allowed[kind].update(anchors.get("document", {}).get(kind + "s", []))
+    paragraphs = anchors["paragraphs"]
+    if (not isinstance(paragraphs, list) or not paragraphs
+        or any(not isinstance(p, str) or not re.fullmatch("p-[a-z0-9]+(?:-[a-z0-9]+)*", p) for p in paragraphs)
+        or len(set(paragraphs)) != len(paragraphs)):
+        raise ValueError("invalid paragraph catalog")
+    allowed["paragraph"] = set(paragraphs)
     rows = []
     for path in sorted((root / "feedback/submissions").glob("*.json")):
         if path.is_symlink() or not re.fullmatch("[a-f0-9]{24}", path.stem) or path.stat().st_size > 8000:

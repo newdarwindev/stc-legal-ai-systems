@@ -200,3 +200,13 @@ pre{font:13px var(--mono);white-space:pre-wrap}
   #cargo{font-size:10px;padding:1px 4px}
   .artifact{top:calc(51% + 9px)}
 }
+
+#production{margin-top:12px;border-top:1px solid var(--line)}
+#production summary{color:var(--blue);font-size:14px;font-weight:600;padding:11px 0;min-height:44px}
+#production summary:hover span{text-decoration:underline;text-underline-offset:3px}
+#production kbd{margin-right:4px}
+#production .label{color:var(--teal)}
+#production p{margin-top:9px;font-size:15px;line-height:1.5}
+#tool-refs:not(:empty){display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:14px}
+
+#production .production-comment{margin-top:12px;font-size:14px}
