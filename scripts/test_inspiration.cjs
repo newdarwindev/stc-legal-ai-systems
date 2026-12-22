@@ -118,7 +118,7 @@ function inspectStep() {
     for (const [width,height] of [[1280,720],[390,844],[360,740],[320,700]]) {
       await page.setViewportSize({width,height});
       for(const entry of ["index.html","presentation.html"]) {
-        await page.goto(url(entry));
+        await page.goto(url(entry+"#scope"));
         for(let n=1;n<=20;n++) {
           const [cue,...issues]=await page.evaluate(inspectStep);
           assert.equal(+cue,n);

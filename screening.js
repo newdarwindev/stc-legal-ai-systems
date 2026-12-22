@@ -2,53 +2,51 @@
 // Each shot is a rectangle in the original 1260 × 536 drawing.
 function createScreening({acts, hash, el, reduced, camera, renderStep}) {
   const cues = [
-    // Deployment and recovery · 90 s
-    [15, "Yesterday, page eight said the timer started at launch. Today it says “on the first click.” Which sentence should yesterday’s citation open?",
-      [171,10,252,53], [438,10,220,53], [688,10,157,53], [880,10,143,53], [1035,10,204,53]],
-    [12, "We know the components. Here’s how I’d place them. Follow one request through the load balancer to a private API.",
-      [9,144,281,66], [159,144,294,66]],
-    [13, "Keep RDS for durable state. Put vectors in private Milvus 2.2.0, so an import doesn’t set the read capacity of the index.",
-      [764,143,163,135], [945,211,307,68]],
-    [16, "Let’s lose the Redis hint for page eight. We can still find the job in Postgres and reopen the exact scan in S3.",
-      [484,212,227,66], [484,144,227,66], [1100,122,139,74]],
-    [22, "Pull the writer’s zone. I’d start two stopwatches. When can we write again? When does a worker reclaim the job?",
-      [159,144,294,66], [484,144,227,66], [945,211,307,68]],
-    [12, "Both zones share a region. Before promising a recovery time, I’d restore a backup and check which edits made it back.",
-      [9,214,118,68]],
-    // Intake and evidence · 120 s
-    [14, "Here comes the correction. The editor uploads straight to S3. Pin that version now, so a later upload can’t change what the worker reads.",
-      [18,338,284,27], [1100,122,139,74], [18,338,284,27]],
-    [15, "Imagine the reply gets lost. We’ve already reserved the pages and saved the receipt. Retry with the same key and you get the same job.",
-      [18,363,284,26]],
-    [16, "With Celery 5.2.7, a crash before commit can cost another call. After commit, the next worker finds the result waiting.",
-      [18,387,284,43], [402,219,151,46], [18,387,284,43]],
-    [18, "In the 2022 example PaddleOCR feeds text-davinci-002. Sixty pages come in, forty go out. There’s half an hour before the buffer fills.",
-      [18,458,286,23], [18,480,286,44]],
-    [14, "Milvus has page eight, but page nine isn’t searchable. Keep v1 live. Publish v2 and the new index generation together in RDS.",
-      [330,338,288,27]],
-    [14, "Split sentences with spaCy 3.4.4 and keep each heading. Without “Live” or “Demo,” both lines sound plausible.",
-      [332,408,284,22], [332,386,284,23]],
-    [14, "Search only the relevant Milvus buckets and merge their top hits. Split large buckets for memory; add read replicas when traffic, not data, grows.",
-      [330,439,288,42]],
-    [15, "Open yesterday’s link. It still says “at launch.” Ask again today, and the new citation should open “first click.” Check permission both times.",
-      [330,480,288,22], [330,502,288,23]],
-    // Budgets and evaluation · 90 s
-    [18, "Let’s spend three point six seconds on paper. That leaves four hundred milliseconds to spare. To check the real tail, time whole requests in each slice.",
-      [642,338,288,45], [642,383,288,24]],
-    [17, "GPT-3.5 Turbo and GPT-4 belong to 2023. In this example, a twelve-hundred-token draft plus a six-hundred-token check leaves two hundred.",
-      [642,409,288,22], [642,431,288,24]],
-    [13, "Twenty-four slots are busy on average. Lose half of our thirty-two slots and even an ordinary minute gets uncomfortable.",
-      [642,457,288,48], [642,502,288,23]],
-    [13, "Replay both variants on the same cases. Use ir-measures 0.3.1 to score retrieval. Only B gets a second look at conflicts.",
-      [954,338,288,27], [954,363,288,42]],
-    [12, "Check IDs and quotes in pytest 7.2.0. Then hide the variant and ask a reviewer what the quote proves.",
-      [954,405,288,26]],
-    [17, "B gets four more answers right. But look at conflicts alone. We’re three hundred milliseconds over target. I’d keep A and replay the slow pairs.",
-      [954,437,288,22], [954,478,288,22], [954,500,288,24]]
+    ["When does the timer start in live mode? Search the authorized revision. Keep the heading. Page eight says it starts on the first click.",
+      [9,10,177,66],[425,5,191,77],[648,10,181,66],[1056,10,195,66]],
+    ["How did that sentence get there? The team reported S3. In this design a private API checks the scan version behind a public load balancer.",
+      [22,123,278,65],[333,123,278,65]],
+    ["The reply gets lost. Did we accept the edit twice? Look up the retry key. One transaction reserved ten pages and recorded one job.",
+      [644,123,278,65]],
+    ["Now lose the Redis message. Postgres still has the job. The next worker can reclaim it, but a crash before commit might cost another call.",
+      [955,123,282,65],[644,123,278,65]],
+    ["Take down the writer’s zone. Time the first successful write, then wait for a worker to reclaim our edit. Those clocks can disagree.",
+      [945,96,291,25],[644,123,278,65]],
+    ["Suppose text-davinci-002 can process forty pages a minute on our allowance. Sixty arrive. The buffer fills in half an hour, even if we double optical recognition.",
+      [955,210,282,65]],
+    ["Look at the two headings on page eight. After optical recognition, use spaCy 3.4.4 inside each section. Keep Live attached to its sentence.",
+      [644,210,278,65]],
+    ["Build a fresh index in private Milvus 2.2.0. Give indexing its own machines. A rebuild shouldn’t take a search replica away from readers.",
+      [333,210,278,65]],
+    ["Page eight is ready, but page nine is missing. Hold the old revision until both searches work. Then switch the revision and index together.",
+      [22,210,278,65],[211,10,184,66]],
+    ["Back to the reader. Which buckets may we search? The query service checks permissions and pins the revision before it sends either lookup.",
+      [211,10,184,66],[19,339,286,28]],
+    ["Search for timer and both modes match. Ask what triggers the countdown and neither may match. Check for a timeout before blaming the vocabulary.",
+      [425,5,191,30],[19,367,286,28]],
+    ["Vector search finds the paraphrase, but Demo wins. Replay with exact search in Faiss 1.7.3. If Live is missing there too, inspect the encoder.",
+      [425,44,191,38],[19,395,286,28]],
+    ["We found Live in sixth place and sent five passages. That’s a ranking miss. If it wins but loses its heading, fix the packing step.",
+      [648,10,181,66],[19,425,286,46]],
+    ["Open the citation. Does the quote come from Live? Can the reader still open that revision? A perfect quote from Demo still fails.",
+      [19,479,286,46],[1056,10,195,66]],
+    ["Bucket three holds twelve percent of the bytes and takes over half the traffic. Try another read replica. Check the tail again at the same recall.",
+      [331,339,286,70],[331,409,286,26]],
+    ["One replica drops out. Discard the partial list. And look at model capacity. Even without comparisons we need twenty slots. Only sixteen survived.",
+      [331,444,286,27],[331,471,286,45]],
+    ["Leave four hundred milliseconds for variation. Don’t add stage percentiles. Time whole questions, then pull the slow conflicts apart into search, waiting and generation.",
+      [643,339,286,46],[643,385,286,26]],
+    ["Charge the draft and the comparison to the same question. That leaves two hundred tokens. Skip the check if we’re running out of time.",
+      [643,425,286,47],[643,473,286,49]],
+    ["Use ir-measures 0.3.1 to score English and Ukrainian separately. Check quotes in pytest 7.2.0. Hide the variant and ask reviewers what each quote proves.",
+      [955,339,286,25],[955,365,286,46]],
+    ["Four more supported answers. Would you ship? Conflicts take four point three seconds at the ninety-fifth percentile. Hold B and keep the corrected page.",
+      [955,425,286,47],[955,472,286,52]]
   ];
   const path = acts.flatMap(([,name,,steps], a) => steps.map(([,title],s) => ({name,title,a,s})));
   let total = 0;
-  const timeline = cues.map(([duration, text, ...shots], i) => {
+  const timeline = cues.map(([text, ...shots], i) => {
+    const duration = 15;
     const start = total;
     total += duration;
     return {...path[i], start, duration, text, shots};
@@ -57,10 +55,10 @@ function createScreening({acts, hash, el, reduced, camera, renderStep}) {
   // Each inset sits outside the drawing and the payload. data-beat marks
   // the fraction of this cue at which a callout takes the lead.
   const diagrams = {
-    13: ["Scale search without touching RDS", "final-retrospective.html#vector-scale", `
+    15: ["Scale search without touching RDS", "final-retrospective.html#vector-scale", `
       <div class="drill vector-drill">
         <div data-beat="0"><b>Scope first</b><span>Pinned scope → top-k IDs and scores</span></div>
-        <div data-beat=".34"><b>Split oversized buckets</b><span>20M × 1,536 × 4 B ≈ 114 GiB raw</span></div>
+        <div data-beat=".34"><b>Split oversized buckets</b><span>20M × 384 × 4 B ≈ 28.6 GiB raw</span></div>
         <div data-beat=".68"><b>Add a query replica for QPS</b><span>Check recall@10, p95 and index lag</span></div>
       </div>`],
     4: ["Where state lives", "archive-article.html#cloud-title", `
@@ -71,13 +69,13 @@ function createScreening({acts, hash, el, reduced, camera, renderStep}) {
       </div>
       <p>Page 8 correction · illustrative scale</p>
       <b>1M docs × 10 pages × 2 passages = 20M</b>`],
-    5: ["What I’d record in the failure drill", "final-retrospective.html#failure", `
+    5: ["What I’d record in the failure drill", "final-retrospective.html#drill", `
       <div class="drill">
         <div data-beat="0"><b>API removed</b><span>ALB reroutes. Client retries by key.</span><strong>Errors · p95 · duplicate receipts</strong></div>
         <div data-beat=".33"><b>Writer failover</b><span>Pause, reconnect and reconcile receipts.</span><strong>First write → first reclaimed job</strong></div>
         <div data-beat=".66"><b>One AZ left</b><span>Shed bulk. Test egress, slots and quota.</span><strong>Throttles · slot wait · backlog age</strong></div>
       </div>`],
-    10: ["Which resource runs out first?", "archive-article.html#pools-title", `
+    6: ["Which resource runs out first?", "archive-article.html#pools-title", `
       <div class="rates" aria-label="Capacity in pages per minute">
         <div data-beat="0">OCR <i style="--fill:80%"></i>80</div>
         <div data-beat=".22">Extraction model <i style="--fill:40%"></i>40</div>
@@ -85,16 +83,16 @@ function createScreening({acts, hash, el, reduced, camera, renderStep}) {
       </div>
       <p data-beat=".5">60 in − 40 at the bottleneck = <b>+20 pages/min</b></p>
       <div class="buffer" data-beat=".7"><i></i>600-page buffer fills in 30 min</div>`],
-    15: ["Leave 400 ms for variation", "final-retrospective.html#budgets", `
+    17: ["Leave 400 ms for variation", "final-retrospective.html#tail", `
       <div class="ruler" aria-label="Stage allowances in milliseconds">
         <span data-beat="0">Auth<br>150</span><span data-beat=".12">Search<br>450</span>
         <span data-beat=".22">Wait<br>250</span><span data-beat=".32">Model<br>2,500</span>
         <span data-beat=".46">Cite<br>250</span><span data-beat=".6">Slack<br>400</span>
       </div>
       <div class="scale" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <b>3,600 + 400 ms = 4 s</b> · planned, not measured p95s
+      <b>3,600 + 400 ms = 4 s</b> · planned allowances
       <p>Measure end to end and per slice independently. Never add stage p95s.</p>`],
-    16: ["A limit and a running total", "archive-article.html#quota-title", `
+    18: ["A limit and a running total", "archive-article.html#quota-title", `
       <div class="paths">
         <div data-beat="0">Draft<br><b>1,200</b></div>
         <div data-beat=".45">Conflict check only<br><b>+600</b></div>
@@ -181,7 +179,6 @@ function createScreening({acts, hash, el, reduced, camera, renderStep}) {
     const diagram=diagrams[n];
     inset.hidden=!diagram;
     inset.innerHTML=diagram ? `<a href="${diagram[1]}">${diagram[0]} ↗</a>${diagram[2]}` : "";
-    el("status").textContent=n===1 ? "Reported components" : "2022–23 reference · Illustrative";
     beats=inset.querySelectorAll("[data-beat]");
     paint(true);
     updateToggle();
@@ -204,7 +201,7 @@ function createScreening({acts, hash, el, reduced, camera, renderStep}) {
   // Keep the board stationary while comparing adjacent lines. Follow a
   // different box only when there is a change of subject.
   function center([x,y,w,h],width,height,scale) {
-    const cx=y>=300 && width/scale>=625 ? Math.max(318,x+w/2-156) : x+w/2;
+    const cx=x+w/2;
     const cy=y>=300 && height/scale>=240 ? 414 : y+h/2;
     return [cx,cy];
   }
@@ -223,7 +220,7 @@ function createScreening({acts, hash, el, reduced, camera, renderStep}) {
   }
   function focusShot(progress,initial) {
     const phase=progress*cue.shots.length;
-    const primary=cue.a>=3 ? cue.shots.length-1 : 0;
+    const primary=cue.a===0 || cue.a>=3 ? cue.shots.length-1 : 0;
     const index=reduced.matches ? primary : Math.min(cue.shots.length-1,Math.floor(phase));
     if (shot!==index) {
       shot=index;
@@ -251,7 +248,7 @@ function createScreening({acts, hash, el, reduced, camera, renderStep}) {
   function paint(initial=false) {
     const progress=(time-cue.start)/cue.duration;
     focusShot(progress,initial);
-    if (cue.start===0) el("opening").classList.toggle("corrected",progress>=.33);
+    if (cue.start===0) el("opening").classList.toggle("corrected",reduced.matches || progress>=.33);
     for (const trace of traces) trace.currentTime=(time-cue.start)*1000;
     if (beats.length) {
       let current=beats[0];
