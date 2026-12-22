@@ -17,7 +17,8 @@ const acts = {
   replace:["edit waits","Reserve edits","Retry","First click"],
   decide:["Blind review","Expect abstention","Trace slow requests","24 of 32"]
 };
-assert.equal(read("index.html"),read("presentation.html"));
+// Root without a hash now opens the retrieval edition (test_screening).
+// Existing process hashes still select the original board on either entry.
 for (const [name,digest] of Object.entries({
   "anchors.json":"9719c6570c2adefe65f12e0b10b56ed90219468cd3a2cb89654c998f2b83b0a2",
   "archive/owner-comments.json":"009d3d425c110ce57043730b4fdc45e9f87f50cc9c2c9f98502753f906a93387",
@@ -89,9 +90,9 @@ function inspect() {
       await page.setViewportSize({width,height});
       for(const entry of ["","presentation.html"]){
         const base=site+entry;
-        await page.goto(base);
+        await page.goto(base+"#scope");
         await page.waitForTimeout(450);
-        assert.equal(page.url(),base);
+        assert.equal(page.url(),base+"#scope");
         await still();
         for(const [i,[id,labels]] of Object.entries(acts).entries()){
           await key(String(i+1));
@@ -151,8 +152,9 @@ function inspect() {
       await cdp.send("Emulation.setScriptExecutionDisabled",{value:true});
       await page.goto(site);
       await page.locator("noscript a").click();
-      assert.equal(await page.locator("article section").count(),6);
-      assert.equal(await page.locator("article figure:visible").count(),3);
+      assert.equal(page.url(),site+"final-retrospective.html");
+      assert.equal(await page.locator("article section").count(),8);
+      assert.equal(await page.locator("article figure:visible").count(),6);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await cdp.send("Emulation.setScriptExecutionDisabled",{value:false});
       console.log(width,"· both entries, 20 states each, history, keyboard, touch, static fallback");
@@ -175,7 +177,7 @@ function inspect() {
     }
     await page.goto(pathToFileURL(file("index.html")).href+"#replace/4");
     assert.match(await page.locator("#drawing").textContent(),/First click/);
-    await page.locator("footer a").click();
+    await page.locator('footer a[href="history.html"]').click();
     for(const href of await page.locator("a").evaluateAll(links=>links.map(l=>l.href)))assert.ok(fs.existsSync(new URL(href)),href);
     assert.deepEqual(errors,[]);
     assert.deepEqual(issues,[]);

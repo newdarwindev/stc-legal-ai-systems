@@ -21,7 +21,7 @@
   background:#0e1d28; color:#f4f9fc;
 }
 .watch body {
-  width:min(95%,1680px); min-width:0; min-height:740px;
+  width:min(95%,1680px); min-width:0; min-height:700px;
   grid-template-rows:50px minmax(0,1fr);
 }
 .watch footer { display:none }
@@ -59,8 +59,6 @@
 .watch #opening {
   top:30%; left:8%; width:84%; font-size:clamp(17px,1.45vw,24px); color:var(--ink);
 }
-.watch #opening:not(.corrected) span:first-child { background:#ffe4a3; color:#713906 }
-.watch #opening.corrected span:last-child { background:#adeddc; color:#064b40 }
 .watch figcaption {
   grid-area:notes; align-self:start; border-color:var(--sea); padding:2px 0 2px 15px; margin:4px 0 14px;
 }
@@ -97,6 +95,11 @@
 .watch #ticks {
   position:absolute; left:8px; right:8px; height:6px; border-radius:6px; pointer-events:none;
   background:linear-gradient(to right,var(--gold) var(--elapsed),#526978 var(--elapsed));
+}
+.watch #ticks::before {
+  content:""; position:absolute; inset:0; border-radius:inherit;
+  background:linear-gradient(to right,#73aff1 5%,#71d6bd 5% 45%,#73aff1 45%);
+  opacity:.33;
 }
 .watch #ticks i { position:absolute; width:2px; height:100%; background:#10212e }
 .watch #ticks .chapter { height:14px; top:-4px; width:3px; border-radius:3px; background:#fff }
@@ -235,4 +238,33 @@
 @media (min-width:981px) and (max-height:820px) {
   .watch #inset .vector-drill div { margin-top:.22em; padding:.29em .5em; gap:.12em }
   .watch #inset .vector-drill { line-height:1.23 }
+}
+@media screen {
+  .watch #opening { top:34% }
+  .watch #opening .folio { color:#254baa }
+  .watch #opening b { display:block }
+  .watch #opening .provenance { display:none }
+  .watch #opening:not(.corrected) p:last-of-type span { background:none }
+  .watch #opening.corrected p:last-of-type span { background:#adeddc }
+  .watch #opening.corrected p:first-of-type span { background:none }
+  .watch #opening:not(.corrected) p:first-of-type span { background:#ffe4a3 }
+  .watch #split span { font-size:12px }
+  .watch section { padding:0 }
+  @media (max-width:1100px) { .watch #split span { font-size:11px } }
+  @media (max-width:760px) {
+    .watch .heading { margin:0 }
+    .watch #opening { top:95px; font-size:14px }
+    .watch #opening p { margin:.4em 0 }
+    .watch #split span { font-size:clamp(10.5px,3vw,12px) }
+  }
+  @media (max-height:640px) and (max-width:760px) {
+    .watch #caption { font-size:14px; padding:5px 0 }
+    .watch #inset { font-size:12px; padding:4px; margin-top:4px }
+    .watch main:has(#inset:not([hidden])) { --board:96px }
+  }
+}
+@media screen and (min-width:1001px) {
+  .watch .drill div { margin-top:.18em; gap:0; padding:.2em .45em; line-height:1.22 }
+  .watch #inset { margin-bottom:8px }
+  .watch #caption { padding:8px 0; min-height:3.5em }
 }

@@ -1,0 +1,119 @@
+/* Keep the editor's correction visible when space for the opening is tight. */
+@media (max-width:1000px) {
+  #opening p:first-of-type { display:block }
+  #opening { top:80px }
+}
+@media (max-width:1000px) and (max-height:790px) {
+  #opening p:last-child { display:none }
+}
+@media (max-width:760px) {
+  #opening { top:72px; line-height:1.3 }
+}
+@media (max-width:373px) {
+  #opening strong { font-size:16px }
+  #opening { font-size:14px }
+}
+#play { color:var(--blue); width:80px; gap:5px }
+#play svg { margin:0; stroke-width:2.5 }
+@media (max-width:1240px) {
+  #play { width:36px }
+  #play span { display:none }
+}
+@media (min-width:761px) and (max-width:880px) {
+  header { gap:4px }
+  #sources a span { display:none }
+}
+
+/* Use the as-yet empty columns at x=636 (then x=948) on the 1260×536 board.
+   One unit follows the SVG's centered, aspect-preserving fit. */
+.paper { container-type:size }
+#wire-detail {
+  --unit:min(calc(100cqw / 1260),calc(100cqh / 536));
+  --accent:#006e63;
+  position:absolute;
+  top:calc(50% + 33 * var(--unit));
+  left:calc(50% + 6 * var(--unit));
+  width:calc(612 * var(--unit));
+  height:calc(227 * var(--unit));
+  font-size:calc(16.5 * var(--unit));
+  background:#f5fbfa;
+  color:var(--ink);
+  border:1px solid #a7c7c4;
+  border-left:4px solid var(--accent);
+  border-radius:9px;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  padding:.65em .85em;
+  line-height:1.24;
+}
+#wire-detail[data-panel=evidence] {
+  --accent:var(--blue);
+  background:#f4f7ff;
+  border-color:#b6c8eb;
+  border-left-color:var(--accent);
+}
+#wire-detail[data-panel=budget] {
+  --accent:#6b459e;
+  background:#faf7ff;
+  border-color:#cdbde2;
+  border-left-color:var(--accent);
+  left:calc(50% + 318 * var(--unit));
+  width:calc(300 * var(--unit));
+}
+#wire-detail > div {
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:.4em;
+  color:var(--accent);
+  border-bottom:1px solid #c9dada;
+  padding-bottom:.3em;
+}
+#wire-detail strong { letter-spacing:-.015em; font-size:1.04em }
+#wire-detail span { font-weight:620; font-size:.9em }
+#wire-detail pre { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; font:inherit }
+#wire-detail code { font:550 1em/1.3 ui-monospace,Menlo,monospace }
+#wire-detail p { color:#344e5a; font-size:.94em }
+@media screen and (max-width:1000px) {
+  .paper:has(#wire-detail:not([hidden])) {
+    display:grid;
+    grid-template-rows:minmax(0,1fr) auto;
+    gap:6px;
+  }
+  #wire-detail, #wire-detail[data-panel=budget] {
+    position:static;
+    height:auto;
+    width:100%;
+    font-size:clamp(13px,3.45vw,16px);
+    padding:.55em .7em;
+    gap:.4em;
+  }
+  #wire-detail code { line-height:1.22 }
+}
+@media screen and (max-width:760px) and (max-height:800px) {
+  main:has(#wire-detail:not([hidden])) {
+    grid-template-rows:86px 38px minmax(0,1fr) 130px 52px;
+  }
+  #wire-detail, #wire-detail[data-panel=budget] { font-size:13px; padding:.35em .6em; gap:.23em }
+}
+@media print {
+  @page { size:landscape; margin:9mm }
+  :root { background:white; print-color-adjust:exact }
+  header, footer, #camera, #controls { display:none!important }
+  body, main, figure { display:block; width:100%; min-width:0; height:auto; min-height:0 }
+  .paper { width:100%; aspect-ratio:1260/536; margin:3mm 0 }
+  #canvas, #canvas.pan { overflow:clip; border:0; background:white }
+  #drawing { height:100%!important; width:100%!important }
+  #wire-detail { break-inside:avoid }
+  h1 { font-size:17pt }
+  #annotation { font-size:14pt }
+  #detail { font-size:11pt; max-width:none }
+}
+@media screen and (max-width:373px) {
+  #wire-detail, #wire-detail[data-panel=budget] { padding:.35em .42em; gap:.24em }
+  #wire-detail code { font-size:12px; line-height:1.15 }
+  #wire-detail pre { line-height:1.12 }
+  #wire-detail p { font-size:12px }
+  #wire-detail > div { padding-bottom:.2em }
+}

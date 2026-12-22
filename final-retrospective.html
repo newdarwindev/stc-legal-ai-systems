@@ -3,107 +3,62 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Which page should a citation open? · System design interview</title>
+<title>Retrieving the right passage · STC Legal AI</title>
 <meta name="description" content="Follow a corrected manual through a bulk import, a worker crash and a live question. A proposed 2022–23 design for evaluating cited answers under load.">
 <link rel="stylesheet" href="cloud-retrospective.css">
 <link rel="stylesheet" href="final-retrospective.css">
 </head>
 <body>
 <header>
-  <span><svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 9 16 2l14 7-14 7z" fill="#dce7ff"/><path d="m2 16 14 7 14-7M2 23l14 7 14-7"/></svg>System design<span> interview</span></span>
+  <span><svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 9 16 2l14 7-14 7z" fill="#dce7ff"/><path d="m2 16 14 7 14-7M2 23l14 7 14-7"/></svg>STC<span> Legal AI</span></span>
   <a href="final.html">Whiteboard ↗</a>
 </header>
 <main>
   <nav aria-label="Article sections">
     <strong>In this case study</strong>
-    <a href="#topology"><span>01</span> Topology</a>
-    <a href="#failure"><span>02</span> Failure</a>
-    <a href="#intake"><span>03</span> Intake</a>
-    <a href="#evidence"><span>04</span> Evidence</a>
-    <a href="#vector-scale"><span>↳</span> Vector scaling</a>
-    <a href="#budgets"><span>05</span> Budgets</a>
-    <a href="#eval"><span>06</span> Evaluation</a>
+    <a href="#question"><span>01</span> Question</a>
+    <a href="#receipt"><span>02</span> Receipt</a>
+    <a href="#publish"><span>03</span> Publish</a>
+    <a href="#search"><span>04</span> Search</a>
+    <a href="#serve"><span>05</span> Serve</a>
+    <a href="#release"><span>06</span> Release</a>
+    <a href="#topology"><span>↳</span> Deployment</a>
     <a href="#tooling"><span>↳</span> Tool versions</a>
+    <a href="final.html?view=watch"><span>▶</span> Watch · 5 min</a>
   </nav>
   <article>
-    <div class="kicker">ML system design &nbsp; / &nbsp; Document Q&amp;A</div>
-    <h1>Which page should a citation open?</h1>
-    <p class="lead">“Design a system that answers questions over large document collections, with citations.” I’d start with a reader asking when the timer starts in live mode. Page 8 says “at launch.” Halfway through a bulk import, an editor changes that to “on the first click.”</p>
-    <section id="topology">
-      <div class="kicker">01 &nbsp; Topology</div>
-      <h2>Where would you run document Q&amp;A with citations?</h2>
-
-      <h3><a href="final.html#topology/1">Start with the reported components</a></h3>
-      <p>Yesterday’s answer should still open the sentence that justified it. Once the edit is searchable, new questions should see the correction. The editor can wait for indexing if we can tell them what happened to their upload. Those assumptions give me two paths to design, each with its own clock.</p>
-      <p>The owner reported an API and Celery running on EC2 under Docker Compose, plus S3, PostgreSQL, Redis, a model API and semantic search. PaddleOCR and a GPT-3-family model were also reported. That inventory leaves placement, deployment versions and the vector backend unverified. The versions named here are reproducible period references, not a reconstruction of the production lockfile. <strong>The manual, architecture, recovery contract, scale and evaluation below are illustrative.</strong> I’m proposing a design for 2022–23.</p>
-
-      <h3><a href="final.html#topology/2">Span two zones with one public ALB</a></h3>
-      <p>I’d put an internet-facing Application Load Balancer in public subnets in two availability zones (AZs). It takes HTTPS and sends requests to healthy stateless API replicas on private EC2. The API security group admits traffic on that listener only from the ALB. Scope each workload’s role to the objects and operations it needs.</p>
-      <p>The load balancer and spare hosts cost money even between imports. The reason to carry them is to keep taking questions when a zone fails. I’d test that assumption under load before promising availability.</p>
-
-      <h3><a href="final.html#topology/3">Keep scans off the question path</a></h3>
-      <p>Reading scans can saturate a host. Give interactive queries and asynchronous Celery workers separate private EC2 pools in each zone. Keep Compose for the small deployment and measure the cost of patching and draining those hosts. I’d consider a scheduler if we routinely lose serving capacity during maintenance.</p>
-      <figure class="topology">
-        <div class="vpc">
-          <div class="label">Proposed AWS region · VPC</div>
-          <div class="edge">Public ALB · HTTPS across A and B</div>
-          <div class="zones">
-            <div><b>AZ A</b> · Private<span>EC2 · API</span><span>EC2 · Query</span><span>EC2 · Celery</span><span class="db">RDS · Writer</span></div>
-            <div><b>AZ B</b> · Private<span>EC2 · API</span><span>EC2 · Query</span><span>EC2 · Celery</span><span class="db">RDS · Standby</span></div>
-          </div>
-          <div class="broker">Private managed Redis · job IDs</div>
-          <div class="vector-topology"><b>Private Milvus 2.2.0</b><span>Celery index writes → vector segments · Query pool → filtered top-k</span><span>Independent of RDS · no public access · RDS owns revisions and authorization</span></div>
-          <div class="edge">Public NAT gateway in each AZ</div>
+    <div class="kicker">STC Legal AI &nbsp; / &nbsp; Retrieval retrospective</div>
+    <h1>When does the timer start in live mode?</h1>
+    <p class="lead">On the first click. For question <code>q8</code>, authorize manual <code>d4</code>, pin revision <code>v2</code> and search the words and the meaning in parallel. The proof is on page 8, under Live. Lose that heading and a perfect quote can give the wrong answer.</p>
+    <div class="balance"><b>Ingestion 40%<br>8 steps · 120 s</b><b>Retrieval 60%<br>12 steps · 180 s</b></div>
+    <section id="question">
+      <div class="kicker">01 · Retrieval · 0:00–0:15 · Step 1</div>
+      <h2><a href="final.html#question/1">Which sentence can q8 cite?</a></h2>
+      <figure>
+        <div class="label">Manual · v2 · page 8</div>
+        <div class="fork">
+          <div><b>D8 · Demo mode</b>“The timer starts at launch.”</div>
+          <div><b>L8 · Live mode</b>“The timer starts on the first click.”</div>
         </div>
-        <div class="routes">
-          <div><b>Regional S3</b>Private callers use the VPC gateway endpoint.</div>
-          <div><b>External model API</b>HTTPS via local NAT and the internet gateway.</div>
-        </div>
-        <figcaption>Query and indexing scale separately. Milvus searches vectors, not documents or access lists; RDS decides what may be read.</figcaption>
+        <div class="track"><span>Retrieve</span><span>Rank</span><span>Pack</span><strong>Generate</strong></div>
+        <figcaption>Send only the question and the authorized excerpts with <code>span_id</code>, <code>mode</code> and <code>text</code>. The headings cost tokens, but without them the model can’t distinguish the two rules.</figcaption>
       </figure>
-      <p><a href="https://aws.amazon.com/about-aws/whats-new/2023/05/amazon-rds-postgresql-pgvector-ml-model-integration/">AWS first announced RDS pgvector on May 3, 2023, for PostgreSQL 15.2</a>. Put a self-managed <a href="https://github.com/milvus-io/milvus/releases/tag/v2.2.0">Milvus 2.2.0</a> cluster behind a private endpoint in the late-2022 reference design. Celery’s index writers and the query pool reach the endpoint; clients and the external model API cannot. Milvus needs its own metadata, message stream and segment/object storage; budget for those services as well as query and index workers. Keep its segment storage separate from the document bucket. The tradeoff is a second system to operate, in exchange for independently scaling search or reindexing without stressing the transaction writer.</p>
-      <p>I’d pay for a second NAT gateway to avoid routing both zones through one exit. Keep S3 traffic off that metered path. During imports, compare query slot waits, database waits and provider throttles with an idle baseline. Reserve connections and quota for questions if the two paths compete.</p>
+      <p>Yesterday both modes said “at launch.” An editor corrected only Live during a bulk import. We’ll follow one accepted edit to the answer above. The page, incidents, proposed architecture, limits and results are <strong>synthetic teaching examples</strong>.</p>
+      <p>In 2022 the owner reported EC2 with Docker Compose, an API, S3, PostgreSQL, Redis, Celery, PaddleOCR, semantic retrieval and GPT-family controls. The owner reported routing by difficulty and accounting for tokens per case in 2023. Exact builds, vector backend, service boundaries, placement and benchmarks remain unverified. See the <a href="#tooling">dated evidence</a> and the <a href="archive/final-26e6852/final-retrospective.html">previous edition</a>.</p>
     </section>
-
-    <section id="failure">
-      <div class="kicker">02 &nbsp; Failure</div>
-      <h2>What survives if the writer’s zone goes dark?</h2>
-
-      <h3><a href="final.html#failure/1">Recover from the receipt</a></h3>
-      <p>Suppose the editor has receipt <code>j17</code> but the broker is empty. Can we still find page 8? S3 retains the bytes. RDS PostgreSQL owns the receipt, job, leases, results and publication. In this example, a unique key on <code>receipt(tenant_id,retry_key)</code> maps <code>(t1,k7)</code> to job <code>j17</code>. Redis carries a hint to Celery.</p>
-      <p>The outbox projection <code>(event_id,job_id,sent_at)</code> starts at <code>(e1,j17,NULL)</code>. The relay stamps it after dispatch. I’d drop the hint after that stamp. A reconciler should still find the unfinished stage in Postgres and send a fresh hint. Measure the oldest undelivered event and the delay to the next lease. Stop admission when durable headroom runs out.</p>
-
-      <h3><a href="final.html#failure/2">Take the writer’s zone out of service</a></h3>
-      <p>Use Multi-AZ RDS with one writer and a synchronous standby. I’m paying for another copy and accepting write overhead for promotion. The standby adds no serving reads. Remove the writer’s zone while the import and questions run together.</p>
-      <table>
-        <caption>What I’d record in the failure drill</caption>
-        <thead><tr><th scope="col">Fault</th><th scope="col">Response</th><th scope="col">Check</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">API drops</th><td>ALB routes to healthy targets. Retry interrupted requests by key.</td><td>Errors, p95 and duplicate receipts during the switch.</td></tr>
-          <tr><th scope="row">Writer drops</th><td>Pause acceptance and leases. Reconnect after promotion. Resolve uncertain commits by key.</td><td>Time to first write, then first reclaimed job. Reconcile every receipt.</td></tr>
-          <tr><th scope="row">One AZ left</th><td>Shed bulk work. Exercise the remaining NAT, worker slots and provider allowance.</td><td>Throttles, slot wait and time until backlog age recovers.</td></tr>
-        </tbody>
-      </table>
-      <p>Those clocks can disagree. One successful write can hide a stalled relay. A healthy API can still have no route to the model. I’d put opaque request and job IDs on the traces and keep page contents and signed URLs out of them.</p>
-
-      <h3><a href="final.html#failure/3">Decide how long the edit can wait</a></h3>
-      <p>I’d start in one region if the team can tolerate a regional pause. Ask how long readers can wait and how many recent edits they can afford to lose. Restore backups in isolation, measure both gaps and verify that receipts, object versions and active pointers agree. If we can’t account for accepted work, block the release. A second region adds replication lag, writer coordination and another environment to rehearse. I’d take on that cost if restore alone misses the agreed limits.</p>
-      <p>That drill depends on what a receipt actually means. Let’s take the corrected manual through the handoff.</p>
-    </section>
-
-    <section id="intake">
-      <div class="kicker">03 &nbsp; Intake</div>
-      <h2>When can we promise to process the correction?</h2>
-
-      <h3><a href="final.html#intake/1">Pin the bytes behind page 8</a></h3>
+    <section id="receipt">
+      <div class="kicker">02 · Ingestion · 0:15–1:15 · Steps 2–5</div>
+      <h2 id="intake">What did we accept for page 8?</h2>
+      <h3><a href="final.html#receipt/1">Pin the scan before promising work</a></h3>
+      <p>The public load balancer sends the editor’s request to the private API. It authenticates the caller and checks permission to replace this manual. The <a href="#topology">deployment diagram</a> separates this synchronous path from the workers.</p>
       <p>For manual <code>d4</code>, authorize the editor and sign a short-lived PUT for key <code>m4</code>. The client sends the scan directly to versioned S3. To request processing, it sends <code>POST /finalize</code> with retry key <code>k7</code> and body <code>{"upload_id":"u8", "object_version":"s2"}</code>. Neither the file nor the signed URL needs another trip.</p>
       <p>That small request costs a lookup and a <code>HEAD</code>. Recheck access, resolve upload <code>u8</code> to the authorized bucket and key, then verify version <code>s2</code>, size and checksum. A later PUT to <code>m4</code> must leave the accepted bytes unchanged.</p>
-
-      <h3><a href="final.html#intake/2">Reserve work before returning 202</a></h3>
+      <h3><a href="final.html#receipt/2">Reserve ten pages before the 202</a></h3>
       <p>Look up the tenant’s retry key under lock. Recover the existing receipt for identical input and reject conflicting reuse. For a new job reserve ten unfinished pages here, counting work in service. Defer if full. Reconcile the estimate after counting pages and acquire room before exceeding it.</p>
       <p>In that transaction save <code>revision(rev_id,doc_id,object_key,object_version)</code> as <code>(v2,d4,m4,s2)</code>. Store the version once. Insert <code>job(job_id,rev_id,status)</code> as <code>(j17,v2,queued)</code> along with the receipt and outbox event. Commit before returning <code>202</code> with <code>{"job_id":"j17","status":"queued"}</code>. The editor polls for progress. Time the receipt separately from publication.</p>
-
-      <h3><a href="final.html#intake/3">Crash on either side of commit</a></h3>
+      <h3><a href="final.html#receipt/3">Delete the Redis hint</a></h3>
+      <p>Suppose the editor has receipt <code>j17</code> but the broker is empty. Can we still find page 8? S3 retains the bytes. RDS PostgreSQL owns the receipt, job, leases, results and publication. In this example, a unique key on <code>receipt(tenant_id,retry_key)</code> maps <code>(t1,k7)</code> to job <code>j17</code>. Redis carries a hint to Celery.</p>
+      <p>The outbox projection <code>(event_id,job_id,sent_at)</code> starts at <code>(e1,j17,NULL)</code>. The relay stamps it after dispatch. I’d drop the hint after that stamp. A reconciler should still find the unfinished stage in Postgres and send a fresh hint. Measure the oldest undelivered event and the delay to the next lease. Stop admission when durable headroom runs out.</p>
       <p>The relay sends <code>{"job_id":"j17","stage":"extract"}</code> via Redis. Leaving out the file, prompt, access list and credentials costs Celery a Postgres lookup. Claim page 8 with <code>lease_epoch=3</code> and <code>lease_until=10:05Z</code>. Read the pinned scan, run optical character recognition (OCR) and extract spans with page coordinates and headings.</p>
       <figure>
         <div class="label">Kill the worker on page 8</div>
@@ -115,63 +70,101 @@
         <figcaption>At commit check epoch 3 under lock and require database time before 10:05 UTC. Reject a stale worker even if its call succeeded.</figcaption>
       </figure>
       <p>Enforce <code>UNIQUE(rev_id,page,stage)</code> on results. For <code>(v2,8,extract)</code>, upsert the result, advance once and enqueue the next stage atomically. ACK after commit. Replay leaves one row. A crash before commit could still cost two 1,000-token calls for one page. Bound retries and isolate repeated failures.</p>
-
-      <h3><a href="final.html#intake/4">Find the limit in pages per minute</a></h3>
+      <div id="failure">
+      <h3 id="drill"><a href="final.html#receipt/4">Pull the writer’s zone mid-edit</a></h3>
+      <p>Use Multi-AZ RDS with one writer and a synchronous standby. I’m paying for another copy and accepting write overhead for promotion. The standby adds no serving reads. Remove the writer’s zone while the import and questions run together.</p>
+      <table>
+        <caption>What I’d record in the failure drill</caption>
+        <thead><tr><th scope="col">Fault</th><th scope="col">Response</th><th scope="col">Check</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">API drops</th><td>ALB routes to healthy targets. Retry interrupted requests by key.</td><td>Errors, p95 and duplicate receipts during the switch.</td></tr>
+          <tr><th scope="row">Writer drops</th><td>Pause acceptance and leases. Reconnect after promotion. Resolve uncertain commits by key.</td><td>Time to first write, then first reclaimed job. Reconcile every receipt.</td></tr>
+          <tr><th scope="row">One AZ left</th><td>Shed bulk work. Exercise the remaining NAT, worker slots and provider allowance.</td><td>Throttles, slot wait and time until backlog age recovers.</td></tr>
+        </tbody>
+      </table>
+      <p>Those clocks can disagree. One successful write can hide a stalled relay. A healthy API can still have no route to the model. I’d put opaque request and job IDs on the traces and keep page contents and signed URLs out of them.</p>
+      <p>For the drill, require zero duplicate receipts or lost jobs, first write within 120 seconds and reclaim within another 60 seconds for an expired lease. If epoch 4 wins, reject epoch 3 even after the former worker reconnects. Block new answers while the current permission view is unavailable.</p>
+      </div>
+    </section>
+    <section id="publish">
+      <div class="kicker">03 · Ingestion · 1:15–2:15 · Steps 6–9</div>
+      <h2>When is v2 safe to search?</h2>
+      <h3><a href="final.html#publish/1">Throttle the import at extraction</a></h3>
       <p>Suppose a million documents average ten pages and two passages per page. That gives <strong>20M active passages</strong>. Sample row and index sizes, then allow space for staging and retained revisions. For throughput, count the same scanned page once at each stage and assume indexing keeps up.</p>
       <p>OCR handles 80 pages/min and Postgres writes 90. Extraction gets 40,000 tokens/min at 1,000 tokens/page, so the pipeline tops out at <strong>40 pages/min</strong>. At 60 arrivals per minute we add 20 unfinished pages every minute. With 600 free, that’s about 30 minutes before we defer work, ignoring startup and retries.</p>
       <p>Doubling OCR still leaves the editor waiting. Reserve admission space and extraction tokens for small edits, accepting slower bulk progress. If the oldest job keeps aging at the token ceiling, test shorter inputs against extraction accuracy or seek more quota. At this mix 60,000 tokens/min only keeps pace.</p>
-    </section>
-
-    <section id="evidence">
-      <div class="kicker">04 &nbsp; Evidence</div>
-      <h2>When does the timer start in live mode?</h2>
-
+      <p>Keep the 40,000-token bulk budget separate from small edits and interactive drafts. If the provider only offers a shared quota, enforce those reservations locally. Track oldest ready age by stage and tenant, completions per minute, lease expiries, retry tokens and quarantined pages. Pause bulk admission at 600 outstanding bulk pages in this empty-buffer example, or sooner if edit age exceeds two minutes.</p>
+      <h3><a href="final.html#publish/2">Preserve the heading at the page break</a></h3>
       <p>On the late-2022 reference path, <a href="https://pypi.org/project/paddleocr/2.6.0.1/">PaddleOCR 2.6.0.1</a> yields ordered text blocks. I’d cut first at page and section boundaries, then use <a href="https://github.com/explosion/spaCy/releases/tag/v3.4.4">spaCy 3.4.4</a> with its rule-based <code>Sentencizer</code> to group complete sentences within each section. The section heading travels with the passage. Store <code>rev_id, page, span_id, start, end, chunker_version</code> so a citation points back to the original text. For weak OCR punctuation, fall back to block boundaries and verify quoted offsets; never splice two modes together to fill a size target.</p>
-
-      <h3><a href="final.html#evidence/1">Publish one complete revision</a></h3>
-      <p>Page 8 may finish before page 9. Keep v1 active. Write embeddings asynchronously to generation <code>g2</code>, under stable IDs derived from tenant, document, revision, span, chunker and model. Index retries are tracked and reconciled by those IDs; do not assume database inserts are idempotent. After confirming the expected IDs, index readiness and search visibility through the serving path, lock <code>d4</code> and check <code>latest_rev_id=v2</code> before switching <code>(active_rev_id,index_gen)</code> from <code>(v1,g1)</code> to <code>(v2,g2)</code> in one RDS commit. A successful vector write alone cannot publish a revision. Failure leaves v1 visible. Compare receipt-to-publication delay for edits and imports.</p>
-      <p>For question <code>q8</code>, authorize the collection and pin <code>rev_id=v2</code>, <code>index_gen=g2</code> and <code>access_version=7</code> in one consistent read. Keep that snapshot inside the query service. This avoids copying access lists into prompts and requires a fresh permission check before returning the answer.</p>
-
-      <h3><a href="final.html#evidence/2">Trace the live and demo lines</a></h3>
-      <p>Ask the private query pool, “When does the timer start in live mode?” In v2 the neighboring demo instructions still say “at launch.” Both lines contain “timer.” This is a useful failure case because a fluent answer can quote the wrong sentence exactly.</p>
-      <figure>
-        <div class="label">Manual · v2 · page 8</div>
-        <div class="fork">
-          <div><b>D8 · Demo mode</b>“The timer starts at launch.”</div>
-          <div><b>L8 · Live mode</b>“The timer starts on the first click.”</div>
-        </div>
-        <div class="track"><span>Retrieve</span><span>Rank</span><span>Pack</span><strong>Generate</strong></div>
-        <figcaption>Send only the question and the authorized excerpts with <code>span_id</code>, <code>mode</code> and <code>text</code>. The headings cost tokens, but without them the model can’t distinguish the two rules.</figcaption>
-      </figure>
-      <p>Suppose L8 is among ten candidates but ranks sixth and we keep five. Generation never sees it. If L8 ranks first but the prompt drops “Live mode,” the packer lost the distinction. If both labeled lines reach the model and it picks D8, examine the draft and its instructions. I’d test a comparison only for a conflict that survives packing.</p>
-
-      <h3><a href="final.html#evidence/3">Test the simplest search first</a></h3>
-      <p>Start with the built-in full-text search in <a href="https://www.postgresql.org/docs/release/14.6/">PostgreSQL 14.6</a>, filtering by collection and authorized revision before ranking. On labeled cases measure how often the required span appears in the first ten, survives the top five and reaches the prompt with its heading. For a single gold span the first measure is recall@10.</p>
-      <p>If “what triggers the countdown?” misses L8, compare hybrid retrieval with <a href="https://github.com/huggingface/sentence-transformers/releases/tag/v2.2.2">sentence-transformers 2.2.2</a> and the 384-dimensional <a href="https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2/tree/b8ef00830037f9868450f778081ea683e900fe39">paraphrase-multilingual-MiniLM-L12-v2</a> (June 2022 revision <code>b8ef008</code>). Load that model’s vectors into a separate 384-D Milvus collection. Start with exact search for small buckets; scale using a period-appropriate IVF index only when exact search exceeds budget. Measure the English and Ukrainian slices separately; multilingual support is not a quality result.</p>
-      <p>Late December added <a href="https://openai.com/index/new-and-improved-embedding-model/">text-embedding-ada-002</a> (1,536 dimensions). That exceeds the stock 1,024-dimension limit in <a href="https://github.com/pgvector/pgvector/blob/v0.3.2/src/vector.h">pgvector 0.3.2</a>. Pair Ada with a separate 1,536-D Milvus collection. Use a scoped exact <code>IndexFlatIP</code> in <a href="https://github.com/facebookresearch/faiss/blob/v1.7.3/CHANGELOG.md">Faiss 1.7.3</a> on normalized vectors as an offline truth set for retrieval comparisons; do not put Faiss in the live design. Don’t mix vectors from different encoders or silently truncate them. If ranking, not candidate coverage, is the issue, use <a href="https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2/tree/b2cfda50a1a9fc7919e7444afbb52610d268af92">ms-marco-MiniLM-L6-v2</a> (2021 revision <code>b2cfda5</code>) as an English-only reranking probe and measure its p95 cost. Run Ukrainian validation before proposing any multilingual reranker. If packing is at fault, put the heading back before adding a model call.</p>
-
-      <h3 id="vector-scale"><a href="final.html#evidence/3">Scale storage, search and indexing separately</a></h3>
+      <p>For L8, offsets [0, 36) count Unicode code points within the saved Live block. Keep its page rectangle and the original object version. If the heading falls on a previous page and layout cannot resolve it, hold this revision for review. A confident sentence with the wrong mode poisons both indexes.</p>
+      <h3><a href="final.html#publish/3">Build g2 off the serving hosts</a></h3>
       <figure class="vector-figure" aria-label="Private vector tier and authoritative publication">
         <div><b>Celery index writers</b><span>Batch passage vectors + stable IDs</span></div>
         <div><b>Milvus 2.2.0</b><span>Routed buckets · query replicas · per-bucket top-k</span></div>
         <div><b>EC2 query pool</b><span>Merge candidates · fetch authorized spans</span></div>
         <figcaption>RDS pins the active revision and index generation before search and verifies returned IDs before the model sees text. The vector store cannot grant access.</figcaption>
       </figure>
-      <p><strong>Route before fanning out.</strong> RDS maps authorized collections or case-level scopes to a bounded set of application-managed buckets. Avoid one physical collection per case and avoid broadcasting ordinary lookups. Filter by <code>tenant_id</code>, eligible revision and index generation before ranking, then merge a bounded top-k across only the selected buckets. The small query request is an embedding plus scope, generation and <code>k</code>; the response is IDs and scores, not source text. Verify the returned IDs against the pinned RDS view before fetching passages and recheck access before returning citations.</p>
-      <p><strong>Size by bytes, not document count.</strong> In the synthetic 20M-passage example, 1,536 float32 dimensions cost <strong>114.4 GiB raw</strong> for one copy; eight evenly sized logical buckets would be about 14.3 GiB each, and two full copies about 228.9 GiB total. That excludes indexes, filtering metadata, concurrent rebuilds, load overhead and headroom. It is a raw-vector baseline, not a RAM quote. 384-D MiniLM is about 28.6 GiB raw per copy, but only choose it if it clears the multilingual retrieval evals. Split an oversized or hot bucket before adding fan-out everywhere. Add query replicas when QPS or availability, not corpus size, is the constraint; verify actual placement and search capacity after loss of one replica or zone.</p>
-      <p><strong>Spend less by measuring first.</strong> Run <code>IVF_FLAT</code> on normalized vectors with inner product; sweep <code>nprobe</code> against exact Faiss on the same filtered set. Reserve a proposed 150 ms of the 450 ms retrieval budget for vector search. Check filtered recall@10, p95 by bucket/slice, filter selectivity, merge time and publication lag under steady reads, a bulk import and one replica down. More probes may trade tail latency for recall; an extra read replica will not fix poor ranking. Rate-limit embedding and index-build batches against read latency and index lag; advance publication only after indexed rows are visible. If search returns an incomplete shard result, retry within budget, fall back to explicitly labeled authorized lexical results where safe, or abstain. Never call the partial vector result complete.</p>
-      <p><strong>Rebuild without breaking citations.</strong> Keep the old model/index generation until new backfill, held-out checks and a visibility probe pass. Route only to the model/collection pair pinned by the reader, and roll back the RDS generation pointer on a regression. Index copies are derived; restore them from durable source revisions and receipts. Don’t move the S3 originals or the reviewed records just to rebuild an index.</p>
+      <p>Write the lexical rows in PostgreSQL and stage g2 using normalized 384-dimensional MiniLM embeddings. Keep the encoder revision, chunker, dimension, distance metric and physical collection in the generation manifest. The vector tier stores stable span IDs and filter fields alongside vectors. Index nodes build files while query nodes keep serving g1. Cap build concurrency if reads slow down.</p>
+      <h3><a href="final.html#publish/4">Make page nine fail the probe</a></h3>
+      <p>Page 8 may finish before page 9. Keep v1 active. Write embeddings asynchronously to generation <code>g2</code>, under stable IDs derived from tenant, document, revision, span, chunker and model. Index retries are tracked and reconciled by those IDs; do not assume database inserts are idempotent. After confirming the expected IDs, index readiness and search visibility through the serving path, lock <code>d4</code> and check <code>latest_rev_id=v2</code> before switching <code>(active_rev_id,index_gen)</code> from <code>(v1,g1)</code> to <code>(v2,g2)</code> in one RDS commit. A successful vector write alone cannot publish a revision. Failure leaves v1 visible. Compare receipt-to-publication delay for edits and imports.</p>
+      <p>Compare each page’s lexical spans and loaded vector IDs to the manifest. Probe routed search on each serving replica, including page nine. A missing page blocks the switch even when the count matches. Keep old generations until in-flight readers drain. Keep citation text and scan versions for the retention period independently of index cleanup.</p>
+    </section>
+    <section id="search">
+      <div class="kicker">04 · Retrieval · 2:15–3:15 · Steps 10–13</div>
+      <h2>Where did the Live passage disappear?</h2>
+      <div id="evidence">
+      <h3><a href="final.html#search/1">Bind q8 to an authorized snapshot</a></h3>
+      <p>For question <code>q8</code>, authorize the collection and pin <code>rev_id=v2</code>, <code>index_gen=g2</code> and <code>access_version=7</code> in one consistent read. Keep that snapshot inside the query service. This avoids copying access lists into prompts and requires a fresh permission check before returning the answer.</p>
+      <pre>POST /questions
+{"id":"q8","doc":"d4","lang":"en",
+ "q":"When does the timer start in live mode?"}
 
-      <h3><a href="final.html#evidence/4">Open the cited sentence</a></h3>
+API → query service · authenticated identity
+RDS → tenant=t1 doc=d4 rev=v2 gen=g2 acl=7
+query → bucket=03 k=10 vector=float32[384]
+        filter=(t1,d4,v2,g2)
+Milvus → [(D8,0.91),(L8,0.88),…]</pre>
+      <p>The API derives the tenant from verified identity. A requested document narrows that grant. The query service materializes the allowed IDs and closes the transaction before network calls. Neither the client nor a cached model answer supplies authority. Key cached candidates by the scope, ACL version, generation, encoder and normalized query. Invalidate on revocation and check again before any export.</p>
+      <p><strong>Route before fanning out.</strong> RDS maps authorized collections or case-level scopes to a bounded set of application-managed buckets. Avoid one physical collection per case and avoid broadcasting ordinary lookups. Filter by <code>tenant_id</code>, eligible revision and index generation before ranking, then merge a bounded top-k across only the selected buckets. The small query request is an embedding plus scope, generation and <code>k</code>; the response is IDs and scores, not source text. Verify the returned IDs against the pinned RDS view before fetching passages and recheck access before returning citations.</p>
+      <h3><a href="final.html#search/2">Try the words first</a></h3>
+      <p>Start with the built-in full-text search in <a href="https://www.postgresql.org/docs/release/14.6/">PostgreSQL 14.6</a>, filtering by collection and authorized revision before ranking. On labeled cases measure how often the required span appears in the first ten, survives the top five and reaches the prompt with its heading. For a single gold span the first measure is recall@10.</p>
+      <p>Use an indexed text vector for heading and body, rank heading matches higher and break ties by stable ID. Keep identifiers such as “L8” available for exact lookup. A phrase like “trigger the countdown” shares few tokens with the Live sentence. An OCR split like “ti mer” can break even an exact request. Compare the extracted block to the scan before tuning weights.</p>
+      <p>Give the lexical path a 100 ms statement timeout within retrieval. Count timeouts separately from valid empty runs. An unavailable full-text index can leave vector-only candidates. Show a degraded, authorized source viewer if verification still works. Losing the RDS scope or text lookup blocks generation entirely.</p>
+      <h3><a href="final.html#search/3">Test meaning against an exact search</a></h3>
+      <p>If “what triggers the countdown?” misses L8, compare hybrid retrieval with <a href="https://github.com/huggingface/sentence-transformers/releases/tag/v2.2.2">sentence-transformers 2.2.2</a> and the 384-dimensional <a href="https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2/tree/b8ef00830037f9868450f778081ea683e900fe39">paraphrase-multilingual-MiniLM-L12-v2</a> (June 2022 revision <code>b8ef008</code>). Load that model’s vectors into a separate 384-D Milvus collection. Start with exact search for small buckets; scale using a period-appropriate IVF index only when exact search exceeds budget. Measure the English and Ukrainian slices separately; multilingual support is not a quality result.</p>
+      <p>For a late-December trial, consider <a href="https://openai.com/index/new-and-improved-embedding-model/">text-embedding-ada-002</a> (1,536 dimensions). Its width exceeds the stock 1,024-dimension limit in <a href="https://github.com/pgvector/pgvector/blob/v0.3.2/src/vector.h">pgvector 0.3.2</a>. Pair Ada with a separate 1,536-D Milvus collection. Use a scoped exact <code>IndexFlatIP</code> in <a href="https://github.com/facebookresearch/faiss/blob/v1.7.3/CHANGELOG.md">Faiss 1.7.3</a> on normalized vectors as an offline truth set for retrieval comparisons; do not put Faiss in the live design. Don’t mix vectors from different encoders or silently truncate them. If coverage passes but ranking fails, use <a href="https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2/tree/b2cfda50a1a9fc7919e7444afbb52610d268af92">ms-marco-MiniLM-L6-v2</a> (2021 revision <code>b2cfda5</code>) as an English-only reranking probe and measure its p95 cost. Run Ukrainian validation before proposing any multilingual reranker. If packing is at fault, put the heading back before adding a model call.</p>
+      <p>In the wire example, Demo beats Live even though the filter is correct. Compare three runs on the same eligible IDs. If exact search ranks L8 high and IVF loses it, sweep the number of probed lists. If both miss it, check language, encoder and section split. If the passage is absent from the eligible set, inspect the manifest and access mapping before touching search parameters.</p>
+      <h3><a href="final.html#search/4">Separate rank loss from packing loss</a></h3>
+      <p>For each allowed bucket take ten filtered vector hits. Merge by score within the same normalized encoder to form a global vector ten. Get a separate lexical ten. Collapse identical revision and span IDs within each list, then sum <code>1 / (60 + rank)</code> over the lists containing each ID. Use one-based ranks and stable IDs for ties. Keep the fused ten and fetch only revalidated text. Limit the prompt to five whole passages with headings and a reserved token budget.</p>
+      <figure>
+        <div class="label">Replay q8 · one change at a time</div>
+        <div class="track"><span>Top 10</span><span>L8 #6</span><span>Keep 5</span><strong>Lost</strong></div>
+        <div class="track"><span>Boost Live</span><span>L8 #1</span><span>+ mode</span><strong>Cite</strong></div>
+        <div class="track"><span>Same ranks</span><span>L8 #1</span><span>− mode</span><strong>Hold</strong></div>
+        <figcaption>Log rank, pack position, dropped fields and token counts by ID. The first loss happens before packing. The last one happens inside it.</figcaption>
+      </figure>
+      <p>Suppose L8 is among ten candidates but ranks sixth and we keep five. Generation never sees it. If L8 ranks first but the prompt drops “Live mode,” the packer lost the distinction. If both labeled lines reach the model and it picks D8, examine the draft and its instructions. I’d test a comparison only for a conflict that survives packing.</p>
+      </div>
+    </section>
+    <section id="serve">
+      <div class="kicker">05 · Retrieval · 3:15–4:15 · Steps 14–17</div>
+      <h2>Can we still cite Live under load?</h2>
+      <h3><a href="final.html#serve/1">Check the claim against L8</a></h3>
+      <p>The provider gets the question and approved excerpts with local IDs, headings and text over TLS. Keep credentials, object keys and ACLs inside the service. Require the returned claim to name a supplied passage. The server constructs the citation after validation.</p>
       <p>Resolve returned IDs against the supplied evidence only. Match page, offsets, mode and exact quote. If access version 7 changed, reauthorize. Deny revoked access. Store the citation <code>{"rev_id":"v2","page":8,"span_id":"L8"}</code>. Recheck permission on open and resolve the same span without shipping the scan. Withhold broken or unsupported claims. A provider timeout is an error.</p>
       <p>Yesterday’s authorized v1 link still opens “at launch.” A new request after publication should answer <strong>“On the first click”</strong> and open L8. Asking what time of day that click happened should get an abstention. I’d carry both questions into the evaluation.</p>
-    </section>
-
-    <section id="budgets">
-      <div class="kicker">05 &nbsp; Budgets</div>
-      <h2>Can we afford a second look at conflicting evidence?</h2>
-
-      <h3><a href="final.html#budgets/1">Leave 400 ms for variation</a></h3>
+      <pre>{"doc":"d4","rev":"v2","page":8,"span_id":"L8",
+ "mode":"Live","quote":"The timer starts on the first click."}</pre>
+      <h3 id="vector-scale"><a href="final.html#serve/2">Scale storage, search and indexing separately</a></h3>
+      <p><strong>Size by bytes.</strong> In the synthetic 20M-passage example, 1,536 float32 dimensions cost <strong>114.4 GiB raw</strong> for one copy; eight evenly sized logical buckets would be about 14.3 GiB each, and two full copies about 228.9 GiB total. That excludes indexes, filtering metadata, concurrent rebuilds, load overhead and headroom. It is a raw-vector baseline, not a RAM quote. 384-D MiniLM is about 28.6 GiB raw per copy, but only choose it if it clears the multilingual retrieval evals. Split an oversized or hot bucket before adding fan-out everywhere. Add query replicas when QPS or availability, not corpus size, is the constraint; verify actual placement and search capacity after loss of one replica or zone.</p>
+      <p><strong>Spend less by measuring first.</strong> Run <code>IVF_FLAT</code> on normalized vectors with inner product; sweep <code>nprobe</code> against exact Faiss on the same filtered set. Reserve a proposed 150 ms of the 450 ms retrieval budget for vector search. Check filtered recall@10, p95 by bucket/slice, filter selectivity, merge time and publication lag under steady reads, a bulk import and one replica down. More probes may trade tail latency for recall; an extra read replica will not fix poor ranking. Rate-limit embedding and index-build batches against read latency and index lag; advance publication only after indexed rows are visible. If search returns an incomplete shard result, retry within budget, fall back to explicitly labeled authorized lexical results where safe, or abstain. Never call the partial vector result complete.</p>
+      <p><strong>Hot bucket drill.</strong> Suppose 03 holds 12% of the bytes but sees 55% of queries. At 190 ms vector p95 it misses by 40 ms. Compare a warmed replica against a split under the same filter mix. A split helps memory pressure but forces a merge if both halves are needed. Measure the slowest bucket, network fan-out and filtered recall. Reject an apparent win if the router silently drops half the candidates.</p>
+      <h3><a href="final.html#serve/3">Lose a read replica during the import</a></h3>
+      <p>Remove the replica serving 03 after dispatch. Cancel outstanding work at the deadline. Retry once on a complete, loaded copy only within the remaining allowance. If it fails, expose verified lexical excerpts with a degraded label or abstain. Record partial responses as failures. Quarantine a replica with stale generation metadata.</p>
+      <p>Assume 10 questions/s with one draft each and a comparison on one in five. That’s 12 calls/s. At two seconds of mean service, expect <strong>24 concurrent calls on average</strong> against a proposed cap of 32 across both zones. Replay bursts and the AZ drill. Evenly splitting those slots would leave only 16 on one side.</p>
+      <p>Even draft-only traffic needs 20 slots at that mean. With 16 left, the theoretical ceiling is eight drafts per second. Start by admitting six per second, dropping comparisons and suspending bulk model calls. Check actual slot wait, provider throttles and NAT errors before raising the cap.</p>
+      <div id="budgets">
+      <h3 id="tail"><a href="final.html#serve/4">Trace the slow conflicts</a></h3>
       <p>Suppose the draft can’t resolve L8 against D8. Before asking for a comparison, I’d check the remaining time. My proposed target is <strong>4 seconds at p95</strong> from arrival through the final response, both overall and within each evaluation slice.</p>
       <table>
         <caption>Planning envelopes for one question, across all attempts</caption>
@@ -186,36 +179,40 @@
         </tbody>
       </table>
       <p>Those are allowances. Adding stage p95s would mix different requests. Measure elapsed time for every request and compute the end-to-end percentile directly. For example, synthetic B request <code>q8</code> records <code>lat_ms=3900</code> and <code>citation_ok=true</code>. Omit the prompt. That single duration says nothing about the tail. Count timeouts separately. If conflicts alone miss, look at those slow traces. Test extra slots within quota if waiting explains the miss. If generation dominates, narrow the comparison rule.</p>
-
-      <p>For generation, the December 2022 reference uses the OpenAI Completions endpoint with <a href="https://github.com/openai/openai-cookbook/blob/ae45a48de36beb050f9ea279552e0a0492ce795f/examples/Question_answering_using_embeddings.ipynb"><code>text-davinci-002</code></a>; request structured text and validate it in the application, rather than relying on later tool calling or JSON mode. GPT-3.5 Turbo arrived on the API in March 2023 and GPT-4 followed that month. The reported 2023 split fits that timeline: routine jobs to GPT-3.5 Turbo, harder jobs to GPT-4, and both charged to the case. <code>gpt-3.5-turbo-0301</code> and <code>gpt-4-0314</code> are period snapshot examples, not confirmed project deployments. The 2,000-token allowance below is an application limit across attempts, not the model’s context window.</p>
-
-      <h3><a href="final.html#budgets/2">Charge every attempt to the question</a></h3>
+      <p>Within 450 ms, reserve 50 for routing, 100 for embedding then 150 for vector lookup, and 150 for merge, fetch and packing. Run lexical search alongside embedding and vector search. Trace both branch durations and the join. For a timed-out request record elapsed time and failure, even when the response has no citations.</p>
+      </div>
+    </section>
+    <section id="release">
+      <div class="kicker">06 · Retrieval · 4:15–5:00 · Steps 18–20</div>
+      <h2>Does a second call earn a release?</h2>
+      <h3><a href="final.html#release/1">Charge every attempt to q8</a></h3>
+      <p>For generation, the December 2022 reference uses the OpenAI Completions endpoint with <a href="https://github.com/openai/openai-cookbook/blob/ae45a48de36beb050f9ea279552e0a0492ce795f/examples/Question_answering_using_embeddings.ipynb"><code>text-davinci-002</code></a>; request structured text and validate it in the application, rather than relying on later tool calling or JSON mode. GPT-3.5 Turbo arrived on the API in March 2023 and GPT-4 followed that month. The reported 2023 routing sent routine jobs to GPT-3.5 Turbo and harder jobs to GPT-4, charging both to the case. <code>gpt-3.5-turbo-0301</code> and <code>gpt-4-0314</code> are period snapshot examples, not confirmed project deployments. The 2,000-token allowance below is an application limit across attempts, not the model’s context window.</p>
       <p>Reserve the prompt and maximum output before each attempt. Charge actual input and output, including retries, to one <strong>2,000-token question limit</strong>. For <code>q8</code>, attempt 1 uses 1,000 input and 200 output tokens. Attempt 2 adds 500 input and 100 output, bringing the total to 1,800. Keep the remaining 200 unspent. Extraction runs on a separate per-minute allowance.</p>
       <p>Only ask for a comparison when both passages survived and their applicability remains unclear. Require a slot and a time estimate that leaves room for verification. Two sequential calls at a two-second mean would consume the whole target before search and citation checks. If we can’t resolve the conflict safely, abstain.</p>
-
-      <h3><a href="final.html#budgets/3">Size for the mean, then test bursts</a></h3>
-      <p>Assume 10 questions/s with one draft each and a comparison on one in five. That’s 12 calls/s. At two seconds of mean service, expect <strong>24 concurrent calls on average</strong> against a proposed cap of 32 across both zones. Replay bursts and the AZ drill. Evenly splitting those slots would leave only 16 on one side.</p>
       <p>Over the same interval allocate standing EC2, database, broker and networking costs by reserved capacity. Add metered storage, traffic and model charges once, using the actual input and output rates. Include failures, retries and refusals in spend.</p>
       <dl class="cost">
         <dt>Cost per accepted page</dt><dd>Intake spend ÷ distinct revision pages accepted. Report completion alongside it.</dd>
         <dt>Cost per supported answer</dt><dd>Query spend ÷ questions answered with full support. Report refusal rate alongside it.</dd>
       </dl>
-    </section>
-
-    <section id="eval">
-      <div class="kicker">06 &nbsp; Evaluation</div>
-      <h2>Would you enable the conflict check?</h2>
-
-      <h3><a href="final.html#eval/1">Pair the same held-out cases</a></h3>
+      <div id="eval">
+      <h3><a href="final.html#release/2">Score the misses before judging prose</a></h3>
       <p>Would the second call help readers enough to justify its cost? A drafts once. B adds at most one comparison under the same limits. Split by case before tuning. Keep related manuals, revisions and paraphrases together so the holdout can’t leak into prompt choices.</p>
       <p>For each pair freeze the question, access scope, published snapshot, ranked passages, packed context and arrival time. Replay the same load separately. Include clean text, noisy scans, conflicting headings and unanswerable questions like the missing clock time. In a separate diagnostic, remove L8 and then restore it. A system relying on the demo line should fail that test.</p>
 
       <p>The 2022 harness can be plain <a href="https://pypi.org/project/pytest/7.2.0/">pytest 7.2.0</a> over frozen JSONL cases and <a href="https://pypi.org/project/ir-measures/0.3.1/">ir-measures 0.3.1</a> over passage judgments and ranked runs. Track recall@10 for coverage and nDCG@10 for rank quality. Separately count how often gold evidence survives the packer. That keeps an irrelevant but verbatim citation from masquerading as a retrieval success end to end.</p>
-
-      <h3><a href="final.html#eval/2">Check the quote, then the claim</a></h3>
+      <p>Use two experiments. First compare lexical, vector and fused lists on the same snapshots. Then freeze the winning packed lists for the A/B call-policy replay. This prevents a better retriever from taking credit for a second call.</p>
+      <figure>
+        <div class="label">Synthetic retrieval drill · separate from the policy replay</div>
+        <div class="fork">
+          <div><b>English · 100 answerable</b>“What triggers the countdown?”<br>Gold in ten · 98<br>Heading intact in five · 96</div>
+          <div><b>Ukrainian · 100 answerable</b><span lang="uk">«Коли запускається таймер у режимі Live?»</span><br>Gold in ten · 93<br>Heading intact in five · 89</div>
+        </div>
+        <figcaption>Each question has one gold passage. Pooled recall reaches 95.5%. Ukrainian fails independently. Hold this candidate and inspect missing translations and scanned headings.</figcaption>
+      </figure>
+      <p>Require gold recall@10 ≥95%, nDCG@10 ≥0.85 and intact gold packed in ≥90% of answerable cases in <em>each</em> language, then repeat for noisy OCR and conflicting headings. Require ≥97% overlap of IVF’s ten with the filtered exact ten on buckets with at least ten eligible IDs. That last test measures approximation loss. Only relevance judgments can tell whether the neighbors answer the question.</p>
       <p>First verify each ID and exact quote mechanically. Then hide the variant and ask human reviewers whether each claim follows from the quoted span, which required facts are missing and whether abstention was warranted. An exact D8 quote for live mode fails support. Blind human labels are the 2022 answer-quality reference. For a separate 2023 extension, an OpenAI Evals-style runner or a pinned GPT-4 judge can flag suspect claims, but I’d calibrate it against human labels by slice, inspect disagreement and give humans the final call. None of those grader choices is a reported production fact.</p>
-
-      <h3><a href="final.html#eval/3">Hold B despite four more supported answers</a></h3>
+      <p>For the optional judge, hide the system name, randomize response order and include deliberate D8 substitutions. Compare decisions with adjudicated labels in each language and conflict slice. Disable triage if it misses any seeded unsupported claim or falls below 90% agreement in a slice. Have a second reviewer resolve disputed cases.</p>
+      <h3><a href="final.html#release/3">Hold B and keep the correction</a></h3>
       <p><strong>Synthetic decision example.</strong> Require fewer false refusals without regressions in other slices, no unsafe answers or lost accepted jobs, at most 2,000 tokens per question and p95 at or below four seconds in every slice. Set operating limits for errors, queue age and spend before a live test.</p>
       <table>
         <caption>100 paired questions · illustrative outcomes only</caption>
@@ -233,11 +230,56 @@
       </table>
       <p>Sum both token counters across attempts. Assume no errors, 100 drafts at 1,200 tokens including refusals, and 20 extra checks at 600 each for B. B recovers four conflict answers and loses none. Tokens per supported answer rise from about 1,622 to 1,692. The overall p95 passes, but the affected slice misses by 300 ms. Keep A. With just 20 conflicts, inspect the slow pairs and repeat on a larger fresh holdout before drawing a conclusion about the tail.</p>
       <p>Only after the gates pass would I shadow under isolated quota without user output or publication writes, then canary a small cohort. Halt on a breach, especially an unsafe answer or lost job. Restore the known answer configuration, reconcile receipts and keep all accepted work, file versions, committed results and published pointers. The editor’s correction survives the rollback.</p>
+      <p>In a later trial, reserve isolated shadow quota, then route 5% of eligible requests to B. Require at least 200 observations per language and conflict slice before expanding. Stop for p95 above 4 seconds in any slice, errors above 1% over 15 minutes, edit queue age above 120 seconds or cost per supported answer above 1.10× A. Apply the safety veto immediately. Require all 20 unanswerable fixtures to abstain, with no loss of clean or noisy support.</p>
+      </div>
+    </section>
+    <section id="topology">
+      <div class="kicker">Deployment notes · Proposed late 2022</div>
+      <h2>What can we roll independently?</h2>
+      <p>I’d put an internet-facing Application Load Balancer in public subnets in two availability zones (AZs). It takes HTTPS and sends requests to healthy stateless API replicas on private EC2. The API security group admits traffic on that listener only from the ALB. Scope each workload’s role to the objects and operations it needs.</p>
+      <figure class="topology">
+        <div class="vpc">
+          <div class="label">Proposed AWS region · VPC</div>
+          <div class="edge">Public ALB · HTTPS across A and B</div>
+          <div class="zones">
+            <div><b>AZ A</b> · Private<span>EC2 · API</span><span>EC2 · Query + encoder</span><span>EC2 · Relay + Celery</span><span>Milvus · Query + index pools</span><span class="db">RDS · Writer</span></div>
+            <div><b>AZ B</b> · Private<span>EC2 · API</span><span>EC2 · Query + encoder</span><span>EC2 · Relay + Celery</span><span>Milvus · Query + index pools</span><span class="db">RDS · Standby</span></div>
+          </div>
+          <div class="broker">Private managed Redis · job IDs</div>
+          <div class="vector-topology"><b>Private Milvus 2.2.0 · separate EC2 pools</b><span>Celery index writes → vector segments · Query pool → filtered top-k</span><span>Independent of RDS · no public access · RDS owns revisions and authorization</span></div>
+          <div class="edge">Public NAT gateway in each AZ</div>
+        </div>
+        <div class="routes">
+          <div><b>Regional S3</b>Gateway endpoint → versioned evidence bucket and separate segment bucket.</div>
+          <div><b>External model API</b>HTTPS via local NAT and the internet gateway.</div>
+        </div>
+        <figcaption>Query and indexing scale separately. Milvus searches vectors, not documents or access lists; RDS decides what may be read.</figcaption>
+      </figure>
+      <p><a href="https://aws.amazon.com/about-aws/whats-new/2023/05/amazon-rds-postgresql-pgvector-ml-model-integration/">AWS first announced RDS pgvector on May 3, 2023, for PostgreSQL 15.2</a>. Put a self-managed <a href="https://github.com/milvus-io/milvus/releases/tag/v2.2.0">Milvus 2.2.0</a> cluster behind a private endpoint in the late-2022 reference design. Celery’s index writers and the query pool reach the endpoint; clients and the external model API cannot. Milvus needs its own metadata, message stream and segment/object storage; budget for those services as well as query and index workers. Keep its segment storage separate from the document bucket. The tradeoff is a second system to operate, in exchange for independently scaling search or reindexing without stressing the transaction writer.</p>
+      <h3>Give each service a budget and a failure boundary</h3>
+      <dl class="version-ledger">
+        <dt>API and synchronous auth</dt>
+        <dd>Run stateless API containers in their own EC2 Auto Scaling group across A and B. Verify identity in the API and read permissions on the RDS writer. Scale on requests per healthy target and auth p95. Cap in-flight requests per tenant. Fail closed when the permission read fails.</dd>
+        <dt>Query orchestrator and lexical reads</dt>
+        <dd>Use a separate private EC2 group across both zones behind an internal listener. Warm the local query encoder before accepting traffic. Scale on queue wait and CPU. Reserve 20 of 40 application database connections for interactive reads and auth. Cap bulk writers at 12 and leave eight for recovery. Monitor connection wait, statement timeouts, I/O and lock time. The Multi-AZ standby is for promotion. If a dedicated read replica becomes necessary, check its generation watermark and keep ACL checks on the writer.</dd>
+        <dt>Relay, Redis and Celery</dt>
+        <dd>Run competing outbox relays and a lease sweeper on private EC2 across A and B. Claim short batches in RDS. Scale by oldest unsent age. Use private Redis with cross-zone failover, watching memory, evictions and dispatch latency. Separate edit and bulk queues. Give OCR, extraction and index submission separate EC2 worker groups with bounded prefetch. Add OCR hosts for CPU saturation, extraction concurrency only under quota, and submission workers only when index lag and read headroom allow. Retry twice with backoff, then park the failing page for review.</dd>
+        <dt>Vector serving and persistence</dt>
+        <dd>Run private Milvus proxies, coordinators, query nodes and data/index workers on separate EC2 pools. Place complete query copies across A and B and verify placement after every reload. Size query nodes by resident bytes, QPS and filtered tail. Size builders by pending segments and build time. Use an isolated S3 bucket for segments and index files. Put metadata and stream dependencies on private durable hosts with a third zone for quorum where needed. Monitor quorum, disk, stream lag and object errors. Halt publication on dependency loss. Restore metadata with its matching stream checkpoint or rebuild from pinned evidence.</dd>
+        <dt>Service access and provider failure</dt>
+        <dd>Use security-group references from ALB to API, API to query listener, and query and index writers to the private Milvus proxy. Restrict database access to named service groups and separate SQL roles. Only relay and worker groups reach Redis. Use separate IAM instance profiles for API upload signing, worker version reads and Milvus segment access. The query role has no scan access. Route S3 through a gateway endpoint with bucket restrictions. Send approved model traffic via HTTPS through <a href="https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-basics.html">each zone’s own NAT gateway</a>. Bound retries on 429s. Open the circuit on sustained provider failure, preserve the evidence view and leave extraction queued.</dd>
+      </dl>
+      <h3>Roll one pool, keep the contracts readable</h3>
+      <p>Pin the host image and each service image by immutable digest in a versioned Compose manifest per pool. Record schema, message version, prompt, encoder revision and index generation alongside the deployment. A host replacement starts the pinned stack. Compose manages containers on that host. The Auto Scaling group replaces hosts one zone at a time with spare capacity.</p>
+      <p>Expand SQL with nullable fields first. Deploy readers that accept both message schemas, backfill and check counts, then switch producers. A query instance becomes ready after an auth probe, model warm-up and a scoped known-span search. Deregister old targets, drain requests up to their deadlines and stop workers leasing before replacement. Complete or expire leases safely. Keep old columns and decoders through rollback and queue drain. Contract only after the oldest job and the rollback window have passed.</p>
+      <p><strong>Rebuild without breaking citations.</strong> Keep the old model/index generation until new backfill, held-out checks and a visibility probe pass. Route only to the model/collection pair pinned by the reader, and check revision compatibility before reverting the RDS generation pointer. Index copies are derived; restore them from durable source revisions and receipts. Don’t move the S3 originals or the reviewed records just to rebuild an index.</p>
+      <p>Revert a bad service to the previous digest and compatible configuration. Switch an index pointer back only to a verified generation for the same revision. If none exists, withhold vector answers while rebuilding. Never silently substitute yesterday’s rule for today’s correction.</p>
+      <p>I’d start in one region if the team can tolerate a regional pause. Ask how long readers can wait and how many recent edits they can afford to lose. Restore backups in isolation, measure both gaps and verify that receipts, object versions and active pointers agree. If we can’t account for accepted work, block the release. A second region adds replication lag, writer coordination and another environment to rehearse. I’d take on that cost if restore alone misses the agreed limits.</p>
     </section>
     <section id="tooling">
       <div class="kicker">Appendix &nbsp; / &nbsp; Version evidence</div>
       <h2>Which stack was available by December 2022?</h2>
-      <p><strong>Owner-reported:</strong> EC2, Docker Compose, S3, PostgreSQL, Redis/Celery, PaddleOCR, GPT-family generation and semantic search. GPT-3.5 and GPT-4 routing with per-case token accounting was reported for 2023. The exact installed versions, model snapshot IDs, vector backend and eval library are not established.</p>
+      <p><strong>Owner-reported components.</strong> EC2, Docker Compose, S3, PostgreSQL, Redis/Celery, PaddleOCR, GPT-family generation and semantic search. GPT-3.5 and GPT-4 routing with per-case token accounting was reported for 2023. The exact installed versions, model snapshot IDs, vector backend and eval library are not established.</p>
       <dl class="version-ledger">
         <dt>December 2022 cloud and workers</dt>
         <dd><a href="https://github.com/docker/compose/releases/tag/v2.14.2">Docker Compose 2.14.2</a> on EC2, <a href="https://pypi.org/project/celery/5.2.7/">Celery 5.2.7</a>, <a href="https://github.com/redis/redis/releases/tag/7.0.5">Redis 7.0.5</a>, <a href="https://www.postgresql.org/docs/release/14.6/">PostgreSQL 14.6</a>. S3, EC2 and ALB are services, not SDK pins. The diagram shows proposed placement, not an installed topology.</dd>

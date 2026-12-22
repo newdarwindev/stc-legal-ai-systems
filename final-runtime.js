@@ -1,123 +1,131 @@
 (() => {
-  // These IDs also anchor the companion article. Each step owns one SVG group.
+  // One step is one 15-second cue. The act owns the lane, including the opener.
   const acts = [
-    ["topology","Topology","Where would you run document Q&A with citations?",[
-      [1,"Start with the reported components","The owner reported API and Celery on EC2 with Docker Compose, S3, PostgreSQL, Redis, a model API and semantic search. PaddleOCR was reported; exact builds and vector backend are unknown. From here, late-2022 versions illustrate choices, not deployment claims."],
-      [2,"Span two zones with one public ALB","For a 2022–23 design, pay for a public ALB and spare private EC2 capacity in two zones. Accept only ALB traffic at the API listener. Scope roles by workload. Test requests during a zone loss."],
-      [3,"Keep scans off the question path","Separate query, Celery and Milvus 2.2.0 pools. S3 keeps scans and RDS owns state and access. Milvus is private, not an RDS extension. Add search capacity without scaling the writer."]
-    ]],
-    ["failure","Failure","What survives if the writer’s zone goes dark?",[
-      [4,"Recover from the receipt","S3 holds versions. Postgres owns jobs, leases, results and publication. Redis carries disposable hints. Drop a hint and time how long a scan of unfinished jobs takes to recover it."],
-      [5,"Take the writer’s zone out of service","Pause writes during RDS promotion. Reconnect and check uncertain commits by key. Route to healthy targets, shed bulk work and test surviving slots, egress and quota. Time the first write."],
-      [6,"Decide how long the edit can wait","Two zones share a region. Accept a regional pause only if restore drills meet downtime and data loss limits. Otherwise test a second region. Now trace the editor’s page 8 through recovery."]
-    ]],
-    ["intake","Intake","When can we promise to process the correction?",[
-      [7,"Pin the bytes behind page 8","Sign a short-lived PUT for one authorized key. The client uploads directly. Verify S3 version s2 by HEAD. Workers read s2 even after another PUT."],
-      [8,"Reserve work before returning 202","Reserve space or defer. Commit all four rows in Postgres. A retry with key k7 and the same input recovers j17, even if the reply was lost."],
-      [9,"Crash on either side of commit","In this reference, Celery 5.2.7 claims page 8 at epoch 3. Verify the lease before writing. A crash before commit can cost a second call. After commit, redelivery skips extraction."],
-      [10,"Find the limit in pages per minute","1M manuals × 10 pages × 2 passages gives 20M passages. PaddleOCR 2.6.0.1 can feed a text-davinci-002 completion in the 2022 example. At 1k tokens/page, 40k tokens/min caps extraction at 40 pages/min."]
-    ]],
-    ["evidence","Evidence","When does the timer start in live mode?",[
-      [11,"Publish one complete revision","Batch v2 vectors into a separate index generation. Probe expected spans before RDS publishes the revision and index generation together. Keep v1 live if the index is still catching up."],
-      [12,"Trace the live and demo lines","With spaCy 3.4.4, split on sentences inside each section and keep its heading. If L8 finishes sixth and we pack five, fix ranking. If its heading vanished, fix packing."],
-      [13,"Test the simplest search first","PostgreSQL 14.6 stays lexical; Milvus 2.2.0 handles vectors. Route to relevant buckets, filter by tenant and pinned revision, then merge top-k. Faiss 1.7.3 is the exact recall baseline."],
-      [14,"Open the cited sentence","Resolve the supplied span ID and exact quote. Recheck access. Yesterday’s v1 link still says “at launch.” A new v2 answer needs the live heading and “first click.” Abstain if unsupported."]
-    ]],
-    ["budgets","Budgets","Can we afford a second look at conflicting evidence?",[
-      [15,"Leave 400 ms for variation","Plan 3,600 ms across five stages. Measure p95 end to end and by slice. Stage percentiles don’t add. If conflicts miss 4 s, trace slot wait and generation separately."],
-      [16,"Charge every attempt to the question","Charge all input and output across attempts. The reported GPT-3.5 Turbo / GPT-4 split belongs to 2023. Compare only when time, tokens and a slot remain."],
-      [17,"Size for the mean, then test bursts","At 10 questions/s and 1.2 calls each, a 2 s mean gives 24 busy slots out of 32. Replay bursts and zone loss. Split oversized vector buckets for memory; add read replicas for QPS. Measure worst-bucket lag and p95 before adding either."]
-    ]],
-    ["eval","Evaluation","Would you enable the conflict check?",[
-      [18,"Pair the same held-out cases","A drafts once. B can compare conflicts. Hold out whole manual families. With ir-measures 0.3.1, score recall@10 and nDCG@10; replay the same cases and load."],
-      [19,"Check the quote, then the claim","Use pytest 7.2.0 for ID and quote checks, then blind humans for claim support. A 2023 GPT-4 judge may triage after calibration; people settle disagreements."],
-      [20,"Hold B despite four more supported answers","B fixes four refusals but misses conflict p95 by 300 ms. Retest before shadow or canary. An unsafe answer or lost job vetoes release. Roll back the configuration and keep accepted work."]
-    ]]
+    ["question","Question","When does the timer start in live mode?",[
+      [1,"Which sentence can q8 cite?","Pin the reader’s scope, search both indexes and keep the heading. Page 8 has two true sentences. Only Live supports “on the first click.” Trace how revision v2 earned its place in that search."]
+    ],"Retrieval"],
+    ["receipt","Receipt","What did we accept for page 8?",[
+      [2,"Pin the scan before promising work","A public ALB spans two zones. Its private EC2 API authenticates the editor and signs one PUT. Verify S3 version s2, size and checksum. Every retry must read those bytes."],
+      [3,"Reserve ten pages before the 202","Commit the reservation, revision, job, receipt and outbox together in RDS. A lost reply costs a lookup. Reusing k7 with different input must fail."],
+      [4,"Delete the Redis hint","A private relay dispatches IDs. A sweeper finds unfinished jobs in Postgres. Celery 5.2.7 checks the lease epoch at commit and acknowledges afterward. A pre-commit crash can cost another call."],
+      [5,"Pull the writer’s zone mid-edit","Pause admission and leases. Reconnect after promotion and reconcile k7. Time the first write and the first reclaimed job separately. Shed bulk work until both clocks recover."]
+    ],"Ingestion"],
+    ["publish","Publish","When is v2 safe to search?",[
+      [6,"Throttle the import at extraction","At 1,000 tokens per page, 40,000 tokens/min buys 40 pages/min. Sixty arrive. Reserve space and tokens for edits before the 600 free bulk pages fill in 30 minutes."],
+      [7,"Preserve the heading at the page break","PaddleOCR 2.6.0.1 yields blocks. Run spaCy 3.4.4 inside each section. Keep page, offsets and mode with L8. Quarantine an ambiguous boundary for review."],
+      [8,"Build g2 off the serving hosts","Private Celery writers batch MiniLM vectors into Milvus 2.2.0. Scale index workers by build lag. Keep derived segments in a separate S3 bucket. A late-December Ada trial needs its own generation."],
+      [9,"Make page nine fail the probe","Check the lexical rows and probe expected IDs through serving replicas. If any are missing, keep v1/g1. Lock d4 and publish v2/g2 in RDS only if v2 is still the latest edit."]
+    ],"Ingestion"],
+    ["search","Search","Where did the Live passage disappear?",[
+      [10,"Bind q8 to an authorized snapshot","The API calls a private EC2 query orchestrator synchronously. Pin tenant, document, revision, index and ACL in RDS. Route only those buckets. If auth fails, stop."],
+      [11,"Try the words first","PostgreSQL 14.6 full-text search finds “timer” in both modes. Weight the heading. “What triggers the countdown?” can miss both. A timed-out lookup is an error, even with zero hits."],
+      [12,"Test meaning against an exact search","Milvus 2.2.0 can recover the paraphrase yet favor Demo. Compare filtered IVF with offline Faiss 1.7.3. If exact search also misses Live, inspect the encoder or the split."],
+      [13,"Separate rank loss from packing loss","Take ten IDs per stream, deduplicate and fuse by rank. L8 at six misses a five-span cut. Replay with heading weight. If L8 wins but “Live” disappears, fix packing."]
+    ],"Retrieval"],
+    ["serve","Serve","Can we still cite Live under load?",[
+      [14,"Check the claim against L8","Fetch authorized text in RDS. Send only labeled excerpts and the question via local NAT. Check ID, offsets, mode, quote and current access. Block a revocation. Abstain on unresolved conflict."],
+      [15,"Bucket 03 runs hot","A large bucket needs a split. A busy one may need a query replica. Compare resident bytes, filtered recall and p95 against the 150 ms vector allowance during a rebuild."],
+      [16,"Lose a read replica during the import","Drop partial results. Retry a complete replica within budget or offer verified lexical excerpts only. Sixteen model slots survive against 24 busy on average. Cut comparisons and limit admission."],
+      [17,"Trace the slow conflicts","Budget 450 ms for retrieval including packing. Trace slot wait and generation separately. Measure whole-request p95 by slice. Stage tails don’t add."]
+    ],"Retrieval"],
+    ["release","Release","Does a second call earn a release?",[
+      [18,"Charge every attempt to q8","A drafts once. B compares only packed conflicts with time, tokens and a slot left. Count retries and refusals. The reported GPT-3.5 Turbo and GPT-4 routing belongs to 2023."],
+      [19,"Score the misses before judging prose","Freeze paired cases by manual family. Require recall@10 ≥95% in English and Ukrainian separately. Check quotes in pytest 7.2.0. Blind reviewers decide support. A calibrated GPT-4 judge is a 2023 option."],
+      [20,"Hold B and keep the correction","Four fewer false refusals, but conflict p95 reaches 4.3 s against 4 s. Keep A. Any leak, unsupported answer or lost job vetoes release. Drain B and restore A’s pinned image. Keep v2."]
+    ],"Retrieval"]
   ];
   const el = id => document.getElementById(id);
-  // Projections of one synthetic edit, keyed by the global reveal number.
-  // The strip belongs to the camera frame, so panning never moves the sample.
   const examples = {
-    4: ["Row write", "RDS PostgreSQL · recovery",
-`receipt(tenant_id,retry_key,job_id)
-       (t1,       k7,       j17)
-UNIQUE (tenant_id,retry_key)
-outbox(event_id,job_id,sent_at)
-      (e1,      j17,   NULL)`,
-      "IDs only. Stamp sent_at after dispatch. Recover a lost hint by scanning jobs."],
-    7: ["Wire payload", "Client → API → S3",
-`POST /finalize   ·   retry_key=k7
-{"upload_id":"u8", "object_version":"s2"}
-u8 → object_key=m4
-HEAD m4 @ s2 · size + checksum OK`,
-      "No bytes or signed URL in the POST. Verification costs a HEAD request."],
-    8: ["Row write", "API → RDS → client",
-`BEGIN · reserve 10 pages
-revision PK rev_id=v2 object_version=s2
-job job_id=j17 rev_id=v2 status=queued
-receipt(t1,k7,j17) outbox(e1,j17,NULL)
-COMMIT → 202
-{"job_id":"j17","status":"queued"}`,
-      "Store s2 once. No content in the reply. Poll for progress."],
-    9: ["Wire payload", "Redis → Celery → RDS",
+    2: ["Wire","Editor → API",
+`POST /finalize   retry_key=k7
+{"upload_id":"u8","object_version":"s2"}
+u8 → d4 / m4   HEAD m4 @ s2`,
+      "API security group accepts only ALB traffic. IAM limits signing to the upload prefix."],
+    3: ["Commit","API → RDS",
+`reserve=10   revision(d4,v2,m4,s2)
+receipt(t1,k7,j17)   job(j17,v2,queued)
+outbox(e1,j17,NULL)
+COMMIT → 202 {"job_id":"j17"}`,
+      "One receipt per tenant and retry key. Defer if full."],
+    4: ["Lease","Redis → Celery → RDS",
 `{"job_id":"j17","stage":"extract"}
-claim page=8 · lease_epoch=3
-lease_until=10:05Z
-BEGIN · require live epoch 3
-UPSERT result(v2,8,extract) → COMMIT
-replay → skip call · 1 row → ACK`,
-      "No file, prompt, ACL or credentials. Celery must fetch the job."],
-    10: ["Row write", "Celery → RDS · page 8",
-`result UNIQUE (rev_id,page,stage)
-               (v2,    8,   extract)
-pre-commit  · 0 rows → retry on expiry
-post-commit · 1 row  → replay adds 0
-paid retry · 2 × 1,000 = 2,000 tokens`,
-      "One result can cost two calls. Count pages and tokens separately."],
-    11: ["Row write", "Indexer → RDS · publish fence",
-`verify v2 expected IDs · index=g2
-BEGIN · lock d4 · latest_rev_id=v2
-active_rev_id=v2 · index_gen=g2
-COMMIT · otherwise keep v1/g1
-read pin: d4 / v2 / g2 / acl=7`,
-      "A successful insert is not publication. Verify search visibility and recheck ACLs."],
-    12: ["Wire payload", "Query → Model API",
-`[{"span_id":"L8","mode":"Live",
-  "text":"The timer starts on the first click."},
- {"span_id":"D8","mode":"Demo",
-  "text":"The timer starts at launch."}]`,
-      "No S3 key or ACL. Spend tokens on the headings to preserve context."],
-    13: ["Row read", "Query → Milvus · candidate lookup",
-`bucket=03 · filter t1 / d4 / v2 / g2
-Milvus returns span IDs + scores
-merge top-10 · L8 rank=6
-keep=5 → L8 not packed`,
-      "RDS validates returned IDs; the index cannot grant access. Tune recall before drafting."],
-    14: ["Wire payload", "Query → API · citation",
-`{"rev_id":"v2","page":8,"span_id":"L8"}
-v2 / 8 / L8 → Live
-“The timer starts on the first click.”
-access_version=7 · allowed → return
-changed → recheck · denied → block`,
-      "Omit the scan. Opening the link costs a fresh permission check."],
-    15: ["Trace", "Synthetic · q8",
-`variant=B
-lat_ms=3900
-citation_ok=true
-slice=conflict`,
-      "One request, no prompt. Compute p95 across requests."],
-    16: ["Tokens", "Synthetic · q8",
-`attempt   input   output
-1         1000    200
-2          500    100
-total = 1800 / 2000`,
-      "Keep both charges. The comparison leaves 200 tokens."],
-    17: ["Rollup", "Synthetic · B",
-`100 drafts × 1200
- 20 checks ×  600
-132,000 tokens / 100
-= 1,320 per question`,
-      "Count refusals too. Pricing still needs separate input and output totals."]
+page=8   epoch=3   until=10:05Z
+UNIQUE(rev_id,page,stage)
+(v2,8,extract) → commit → ACK`,
+      "Redelivery after commit finds one row and skips the call."],
+    5: ["Drill","AZ A offline",
+`writer A → promote B
+(t1,k7) → j17   duplicates=0
+epoch 3 expired → claim epoch 4`,
+      "Reject a late epoch 3 write. Reconcile every accepted job."],
+    6: ["Capacity","Synthetic · pages/min",
+`OCR 80 → extraction 40 → DB 90
+60 in − 40 out = +20/min
+600 free ÷ 20/min = 30 min`,
+      "Doubling OCR leaves the same queue growth."],
+    7: ["Span","Worker → RDS",
+`d4 / v2 / p8   span=L8   mode=Live
+start=0   end=36   unit=codepoint
+The timer starts on the first click.`,
+      "Half-open offsets within the saved Live block."],
+    8: ["Batch","Index writer → private Milvus",
+`tenant=t1   doc=d4   rev=v2   gen=g2
+span=L8   bucket=03   dims=384
+encoder=MiniLM@b8ef008   metric=IP`,
+      "Normalize before search. Give builders and readers separate private EC2 pools."],
+    9: ["Fence","RDS · one transaction",
+`probe(v2,g2) → all expected IDs
+lock d4   require latest_rev=v2
+active_rev=v2   index_gen=g2 → commit`,
+      "Warm each replica. A vector insert alone cannot move the pointer."],
+    10: ["Query","API → orchestrator",
+`{"id":"q8","doc":"d4","lang":"en",
+ "q":"When does the timer start in live mode?"}
+server → t1 / d4 / v2 / g2 / acl=7`,
+      "Derive scope from identity. Ignore client-supplied grants."],
+    11: ["Lexical","RDS · authorized rows",
+`WHERE tenant='t1' AND doc='d4'
+  AND rev='v2' AND generation='g2'
+  AND terms @@ query
+ORDER BY rank DESC, span_id LIMIT 10`,
+      "Log timeout, empty result and missing gold separately."],
+    12: ["Vector","Query → Milvus",
+`bucket=03  scope=t1/d4/v2/g2  k=10
+unit_vector[384]   IVF_FLAT   IP
+hits=[(D8,.91),(L8,.88),…]`,
+      "IDs and scores only. Validate each hit in RDS."],
+    13: ["Replay","q8 · rank → pack",
+`run          rank   packed   mode
+baseline        6      no      —
+heading boost   1     yes     Live
+broken packer   1     yes      —`,
+      "Change one stage per replay. Never add unlike scores."],
+    14: ["Citation","q8 → reader",
+`{"doc":"d4","rev":"v2","page":8,
+ "span_id":"L8","mode":"Live",
+ "quote":"The timer starts on the first click."}`,
+      "Reauthorize on open. Yesterday’s v1 link still says “at launch.”"],
+    15: ["Hot key","Synthetic · 03",
+`share    12% bytes   55% QPS
+p95      190 ms → fail
+target   ≤150 ms`,
+      "Try a replica. Retest at fixed recall."],
+    16: ["Loss","Synthetic · AZ B",
+`10 q/s × 1.2 calls × 2 s
+= 24 busy / 32 slots
+one AZ → 16 slots`,
+      "Even drafts need 20. Shed load."],
+    17: ["Trace","Synthetic · q8",
+`variant=B   slice=conflict
+lat_ms=3900   cite_ok=true
+deadline_ms=4000`,
+      "One passing trace says little about p95."],
+    18: ["Tokens","q8 · cap 2,000",
+`attempt    input   output
+draft      1,000     200
+compare      500     100
+total      1,800`,
+      "Reserve first. Leave 200 unspent."]
   };
   function showExample(n) {
     const strip = el("wire-detail");
@@ -125,7 +133,7 @@ total = 1800 / 2000`,
     strip.hidden = !example;
     const [kind,route,sample,note] = example ?? ["","","",""];
     strip.querySelector("code").textContent = sample;
-    strip.dataset.panel = n>=15 ? "budget" : n>=11 ? "evidence" : "intake";
+    strip.dataset.panel = n>=15 ? "budget" : n>=10 ? "evidence" : "intake";
     strip.querySelector("strong").textContent = kind;
     strip.querySelector("span").textContent = route;
     strip.querySelector("p").textContent = note;
@@ -168,7 +176,7 @@ total = 1800 / 2000`,
       return;
     }
     const {width,height} = svg.viewBox.baseVal;
-    const scale = Math.min(1.15, canvas.clientWidth/430);
+    const scale = Math.min(1.15, canvas.clientWidth/328);
     svg.style.width = width*scale+"px";
     svg.style.height = height*scale+"px";
     const [x,y] = stops[view];
@@ -197,7 +205,7 @@ total = 1800 / 2000`,
   };
   canvas.onpointermove = e => { if (drag) canvas.scrollTo(drag[0]-e.clientX,drag[1]-e.clientY) };
   canvas.onlostpointercapture = () => { drag=null };
-  new ResizeObserver(camera).observe(canvas);
+  new ResizeObserver(() => { if (current) camera() }).observe(canvas);
   narrow.onchange = camera;
 
   function stopInk() {
@@ -237,12 +245,15 @@ total = 1800 / 2000`,
     const [id,label,title,steps] = acts[act];
     const [n,note,detail] = steps[step];
     document.querySelector("h1").textContent = title;
-    el("topic").textContent = "Act " + pad(act+1) + " · " + label;
     [...scenes.children].forEach((a,i) => {
       if (i===act) a.setAttribute("aria-current","page");
       else a.removeAttribute("aria-current");
     });
-    el("status").textContent = n===1 ? "Reported components" : "Reference design · Illustrative";
+    el("topic").textContent = pad(n) + "/20 · " + label;
+    el("status").textContent = "Synthetic · proposed design";
+    document.querySelectorAll("#split span").forEach(item => {
+      item.toggleAttribute("data-active",item.dataset.lane === acts[act][4]);
+    });
     el("opening").hidden = n!==1;
     el("annotation").textContent = note;
     el("detail").textContent = detail;
@@ -284,6 +295,11 @@ total = 1800 / 2000`,
     render(true);
   }
   function restore(event) {
+    // Published act URLs retain the original drawing, timings and Watch state.
+    if (/^#(topology|failure|intake|evidence|budgets|eval)(\/\d+)?$/.test(location.hash)) {
+      location.replace("archive/final-26e6852/final.html" + location.search + location.hash);
+      return;
+    }
     if (!watch.restore(event)) return;
     const [id,n] = location.hash.slice(1).split("/");
     act = Math.max(0,acts.findIndex(a=>a[0]===id));

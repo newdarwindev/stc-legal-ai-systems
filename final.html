@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Answering questions with citations · System design interview</title>
+<title>When does the timer start? · STC Legal AI</title>
 <meta name="description" content="Trace a correction on page 8 from S3 to a verified citation and test whether a second model call is worth its time and cost.">
 <link rel="stylesheet" href="whiteboard.css">
 <link rel="stylesheet" href="cloud.css">
@@ -15,9 +15,9 @@
 </head>
 <body>
 <header>
-  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 23 20 7l6 6-16 16-8 1zM22 5l3-3q2-2 6 4l-3 4z" fill="currentColor" stroke="none"/><path d="m6 23 4 4" stroke="white"/><path d="M16 29q3-4 7-2l6-1"/></svg>System design<span> interview</span></div>
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 23 20 7l6 6-16 16-8 1zM22 5l3-3q2-2 6 4l-3 4z" fill="currentColor" stroke="none"/><path d="m6 23 4 4" stroke="white"/><path d="M16 29q3-4 7-2l6-1"/></svg>STC<span> Legal AI</span></div>
   <nav id="scenes" aria-label="Jump to an act"></nav>
-  <div id="sources"><a href="final-retrospective.html#topology"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg>Read<span> section</span></a></div>
+  <div id="sources"><a href="final-retrospective.html#question"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg>Read<span> section</span></a></div>
   <button id="play" hidden aria-label="Watch" title="Watch the guided diagram with captions">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l13-8Z"/></svg>
     <span>Watch</span>
@@ -26,8 +26,12 @@
 </header>
 <main>
   <section aria-live="polite" aria-atomic="true">
-    <div class="heading"><div id="topic">Act 01 · Topology</div><span id="status">Reported components</span></div>
-    <h1>Where would you run document Q&amp;A with citations?</h1>
+    <div class="heading"><div id="topic"></div><span id="status"></span>
+      <div id="split" aria-label="Steps and Watch duration">
+        <span data-lane="Ingestion">Ingestion 40% · 8 · 2:00</span>
+        <span data-lane="Retrieval">Retrieval 60% · 12 · 3:00</span>
+      </div></div>
+    <h1>When does the timer start in live mode?</h1>
   </section>
   <div id="camera" role="group" aria-label="Whiteboard view" hidden>
     <button id="focus" title="Center on this step">Focus</button>
@@ -40,9 +44,10 @@
       <div id="stage">
         <div id="canvas"><svg id="drawing" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 536" role="img" aria-describedby="detail"></svg><div id="spot" hidden aria-hidden="true"></div></div>
         <div id="opening" hidden>
-          <strong>“When does the timer start in live mode?”</strong>
-          <p>Page 8 says <span>“at launch.”</span> During a bulk import, an editor changes it to <span>“on the first click.”</span></p>
-          <p>What should yesterday’s citation open? What should a new reader see?</p>
+          <div class="folio">d4 &nbsp; / &nbsp; Revision 2 &nbsp; / &nbsp; Page 8</div>
+          <p><b>D8 &nbsp; Demo</b> The timer starts <span>at launch.</span></p>
+          <p><b>L8 &nbsp; Live</b> The timer starts <span>on the first click.</span></p>
+          <div class="provenance">Synthetic manual · The owner reported semantic search. The backend and service layout are proposed.</div>
         </div>
       </div>
       <aside id="inset" hidden></aside>
@@ -82,7 +87,7 @@
     <button id="next" aria-keyshortcuts="ArrowRight PageDown"><span>Next</span><svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
   </div>
 </main>
-<footer><span>← → &nbsp; Step &nbsp; &nbsp; 1–6 &nbsp; Jump to act &nbsp; &nbsp; R &nbsp; Replay &nbsp; &nbsp; Shift R &nbsp; Restart act</span><div><a href="presentation.html">Process board</a> · <a href="cloud.html">Cloud board</a> · <a href="final-retrospective.html#tooling">2022–23 tool versions</a></div></footer>
+<footer><span>← → &nbsp; Step &nbsp; &nbsp; 1–6 &nbsp; Jump to act &nbsp; &nbsp; R &nbsp; Replay &nbsp; &nbsp; Shift R &nbsp; Restart act</span><div><a href="final-retrospective.html#topology">Deployment</a> · <a href="history.html">Archive</a> · <a href="final-retrospective.html#tooling">2022–23 tool versions</a></div></footer>
 <noscript><style>figure,#full,footer span{display:none}main{display:block}</style></noscript>
 </body>
 </html>

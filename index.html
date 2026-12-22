@@ -7,9 +7,10 @@
 <meta name="description" content="Follow one citation from a manual to a live answer. Size the index, trace a correction through a busy queue and decide where to add capacity.">
 <script>
   // Keep every existing entry fragment; an unqualified visit opens the final edition.
-  if (!location.hash) {
+  if (!location.hash || /^#(question|receipt|publish|search|serve|release)(\/\d+)?$/.test(location.hash)) {
     const target = new URL("final.html", location.href);
     target.search = location.search;
+    target.hash = location.hash;
     location.replace(target.href);
   }
 </script>
@@ -43,7 +44,7 @@
       <p id="detail"></p>
     </figcaption>
   </figure>
-  <noscript><a href="retrospective.html">Read all six acts with static diagrams →</a></noscript>
+  <noscript><a href="final-retrospective.html">Read all six acts with static diagrams →</a></noscript>
   <div id="controls" hidden>
     <button id="replay" aria-label="Replay step" title="Replay step (R)" aria-keyshortcuts="R"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 6M4 4v6h6"/></svg><span>Replay</span></button>
     <div id="progress" role="group" aria-label="Steps in act"></div>
